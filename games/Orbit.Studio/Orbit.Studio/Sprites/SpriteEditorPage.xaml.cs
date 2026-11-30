@@ -1,6 +1,4 @@
-using Microsoft.Maui.Graphics.Skia;
-
-using SkiaSharp;
+﻿using SkiaSharp;
 
 namespace Orbit.Studio.Sprites;
 
@@ -11,6 +9,9 @@ public partial class SpriteEditorPage : ContentPage, IDrawable
         InitializeComponent();
         BindingContext = this;
     }
+
+    private async void OpenExtraction(object? sender, EventArgs e) =>
+        await Navigation.PushAsync(new Extraction.ExtractionPage());
 
     private int width = 16;
     private int height = 16;
@@ -63,14 +64,19 @@ public partial class SpriteEditorPage : ContentPage, IDrawable
             }
         }
 
-        foreach (var tile in pixels)
+        RenderPixels((color, location) =>
         {
-            canvas.FillColor = tile.Color;
-            canvas.FillRectangle(tile.Location.X * zoomFactor, tile.Location.Y * zoomFactor, zoomFactor, zoomFactor);    
-        }
-        
-        canvas.FillColor = ColorPicker.SelectedColor;
-        canvas.FillRectangle(mouseX * zoomFactor, mouseY * zoomFactor, zoomFactor, zoomFactor);
+            canvas.FillColor = color;
+            canvas.FillRectangle(location.X * zoomFactor, location.Y * zoomFactor, zoomFactor, zoomFactor);
+        });
+    }
+
+    private void RenderPixels(Action<Color, PointF> draw)
+    {
+        foreach (var tile in pixels)
+            draw(tile.Color, tile.Location);
+
+        draw(ColorPicker.SelectedColor, new PointF(mouseX, mouseY));
     }
 
     private void Zoom_OnValueChanged(object? sender, ValueChangedEventArgs e)
@@ -92,11 +98,15 @@ public partial class SpriteEditorPage : ContentPage, IDrawable
     
     private void Export()
     {
-        using var canvas = new SkiaCanvas();
         using var bitmap = new SKBitmap(new SKImageInfo(width, height));
-        canvas.Canvas = new SKCanvas(bitmap);
-        
-        Render(canvas, new RectF(0, 0, width, height), 1f, false, false);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.Transparent);
+        using var paint = new SKPaint();
+        RenderPixels((color, location) =>
+        {
+            paint.ColorF = new SKColorF(color.Red, color.Green, color.Blue, color.Alpha);
+            canvas.DrawRect(location.X, location.Y, 1, 1, paint);
+        });
 
         var path = Path.Combine(FileSystem.AppDataDirectory, @"sprite.png");
         using var stream = File.Create(path);

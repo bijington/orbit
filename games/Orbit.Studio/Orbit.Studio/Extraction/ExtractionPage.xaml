@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Orbit.Studio.Extraction.ExtractionPage"
+             Title="Extract Sprites">
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="8">
+            <Button Text="Import PNG" Clicked="Import" />
+            <Label x:Name="SourceInfo" />
+            <ScrollView x:Name="SourceViewport" Orientation="Both" HeightRequest="320" IsVisible="False">
+                <AbsoluteLayout x:Name="SourceSurface" HorizontalOptions="Start" VerticalOptions="Start">
+                    <Image x:Name="SourcePreview" Aspect="Fill"
+                           AbsoluteLayout.LayoutBounds="0,0,1,1" AbsoluteLayout.LayoutFlags="All" />
+                    <Border x:Name="CropOutline" Stroke="#F1A536" StrokeThickness="2"
+                            IsVisible="False" InputTransparent="True" />
+                </AbsoluteLayout>
+            </ScrollView>
+            <Label Text="Source zoom" />
+            <Slider x:Name="Zoom" Minimum="0.125" Maximum="2" Value="0.375" ValueChanged="ZoomChanged" />
+            <Label Text="Crop in source pixels, from the top left" />
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
+                <Entry x:Name="CropX" TextChanged="CropChanged" Placeholder="X" Text="0" Keyboard="Numeric" />
+                <Entry x:Name="CropY" TextChanged="CropChanged" Grid.Column="1" Placeholder="Y" Text="0" Keyboard="Numeric" />
+                <Entry x:Name="CropWidth" TextChanged="CropChanged" Grid.Column="2" Placeholder="Width" Keyboard="Numeric" />
+                <Entry x:Name="CropHeight" TextChanged="CropChanged" Grid.Column="3" Placeholder="Height" Keyboard="Numeric" />
+            </Grid>
+            <Label Text="Paper color and mask thresholds. Set both thresholds to zero for a raw crop." />
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                <Entry x:Name="Paper" Placeholder="Paper RRGGBB" Text="FFFFFF" />
+                <Entry x:Name="Tolerance" Grid.Column="1" Placeholder="Tolerance" Text="32" Keyboard="Numeric" />
+                <Entry x:Name="Feather" Grid.Column="2" Placeholder="Feather" Text="32" Keyboard="Numeric" />
+            </Grid>
+            <Button Text="Preview Crop" Clicked="PreviewCrop" />
+            <Picker x:Name="Backdrop" Title="Preview background" SelectedIndexChanged="BackdropChanged" />
+            <Grid HeightRequest="256" WidthRequest="256" HorizontalOptions="Center">
+                <GraphicsView x:Name="Checkerboard" InputTransparent="True" />
+                <Image x:Name="Preview" Aspect="AspectFit" />
+            </Grid>
+            <Button Text="Save Crop PNG" Clicked="SaveCrop" />
+
+            <Label Text="Ground anchor in crop pixels. Frames use a 256 × 256 canvas at source scale." />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Entry x:Name="GroundXEntry" Placeholder="Ground X" Keyboard="Numeric" />
+                <Entry x:Name="GroundYEntry" Grid.Column="1" Placeholder="Ground Y" Keyboard="Numeric" />
+            </Grid>
+            <Button Text="Append Frame" Clicked="AppendFrame" />
+            <Button Text="Remove Last Frame" Clicked="RemoveFrame" />
+            <Picker x:Name="Direction" Title="Walk direction" />
+            <HorizontalStackLayout Spacing="8">
+                <CheckBox x:Name="Loop" IsChecked="True" />
+                <Label Text="Loop" VerticalOptions="Center" />
+                <Button x:Name="PlayButton" Text="Play Walk" Clicked="TogglePlayback" />
+            </HorizontalStackLayout>
+            <Button Text="Export Walk PNGs and Manifest" Clicked="ExportWalk" />
+            <Label x:Name="Status" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
