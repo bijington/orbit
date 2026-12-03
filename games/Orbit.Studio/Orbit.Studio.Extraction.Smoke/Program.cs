@@ -3,6 +3,25 @@ using System.Text.Json;
 using Orbit.Studio.Extraction;
 using SkiaSharp;
 
+var dragStart = Crop.ToSourcePoint(40, 30, scrollX: 42, scrollY: 133, zoom: 0.5);
+var dragEnd = Crop.ToSourcePoint(67, 80, scrollX: 42, scrollY: 133, zoom: 0.5);
+Require(Crop.FromDrag(dragEnd.X, dragEnd.Y, dragStart.X, dragStart.Y, 1536, 1024) == new Crop(164, 326, 54, 100),
+    "A reversed drag on a panned, zoomed sheet did not select the expected Bailey crop.");
+Require(Crop.FromDrag(8.2, 4.3, 12, -2, 10, 10) == new Crop(8, 0, 2, 5),
+    "Drag bounds did not clamp to the image and round out to whole pixels.");
+Require(Crop.FromDrag(2.5, 3.5, 2.5, 3.5, 10, 10) is null,
+    "Clicking without dragging should leave the current crop unchanged.");
+
+var movableCrop = new Crop(164, 326, 54, 100);
+var grab = Crop.ToSourcePoint(50, 40, scrollX: 42, scrollY: 133, zoom: 0.5);
+var drop = Crop.ToSourcePoint(77, 41, scrollX: 42, scrollY: 133, zoom: 0.5);
+Require(movableCrop.Contains(grab.X, grab.Y) && !movableCrop.Contains(218, 326),
+    "The existing crop hit test should use half-open pixel bounds.");
+Require(movableCrop.MoveBy(drop.X - grab.X, drop.Y - grab.Y, 1536, 1024) == new Crop(218, 328, 54, 100),
+    "Moving a crop on a panned, zoomed sheet should preserve its size and grab offset.");
+Require(movableCrop.MoveBy(-1000, 1000, 1536, 1024) == new Crop(0, 924, 54, 100),
+    "Moving a crop past an image edge should clamp it without resizing.");
+
 using var synthetic = new SKBitmap(10, 10, SKColorType.Rgba8888, SKAlphaType.Unpremul);
 synthetic.Erase(SKColors.White);
 var softEdge = new SKColor(225, 225, 225, 180);
@@ -37,13 +56,25 @@ var anchorX = SpriteExtraction.GroundX;
 var anchorY = SpriteExtraction.GroundY;
 Require(aligned.GetPixel(anchorX, anchorY - 3) == SKColors.White &&
         shifted.GetPixel(anchorX, anchorY - 3) == SKColors.White, "Crop offset moved the aligned interior.");
+using var edited = SpriteExtraction.Align(crop with { AnchorX = 2, AnchorY = 5 });
+using var restored = SpriteExtraction.Align(crop);
+Require(edited.GetPixel(anchorX - 1, anchorY - 5) == new SKColor(225, 225, 225, 90),
+    "Editing the anchor did not move the soft edge by exactly one pixel in each direction.");
+Require(restored.Pixels.SequenceEqual(aligned.Pixels), "Applying a new anchor changed the retained crop.");
+using var overlay = SpriteExtraction.Overlay([aligned, edited]);
+using var reversedOverlay = SpriteExtraction.Overlay([edited, aligned]);
+Require(overlay.GetPixel(anchorX - 2, anchorY - 6) == new SKColor(225, 225, 225, 45),
+    "An edge present in only one frame should be shown at half its original alpha.");
+Require(overlay.GetPixel(anchorX + 1, anchorY - 2) == SKColors.White,
+    "An opaque highlight shared by both frames should stay opaque.");
+Require(overlay.Pixels.SequenceEqual(reversedOverlay.Pixels), "Reordering frames changed their overlay.");
 using var png = new MemoryStream();
 SpriteExtraction.WritePng(aligned, png);
 png.Position = 0;
 using var decoded = SpriteExtraction.Import(png);
 Require(decoded.GetPixel(anchorX - 2, anchorY - 6) == new SKColor(225, 225, 225, 90),
     "PNG round trip changed straight RGBA.");
-Console.WriteLine("Synthetic crop, edge mask, alignment and PNG round-trip passed.");
+Console.WriteLine("Crop drag mapping, edge mask, alignment, overlay, and PNG round-trip passed.");
 
 if (args.Length == 2)
     VerifyBailey(args[0], args[1]);
@@ -58,19 +89,19 @@ static void VerifyBailey(string sourcePath, string outputPath)
         "Unexpected Bailey source hash.");
 
     int[] edges = [164, 218, 272, 325, 378, 432, 491];
-    int[] footX = [192, 252, 304, 359, 408, 467];
-    int[] footY = [421, 422, 422, 422, 421, 421];
+    int[] bodyCenterX = [192, 248, 300, 354, 406, 462];
+    int[] groundY = [421, 422, 422, 422, 421, 421];
     const int top = 326;
     const int bottom = 426;
     var frames = new List<SKBitmap>();
     try
     {
-        for (var i = 0; i < footX.Length; i++)
+        for (var i = 0; i < bodyCenterX.Length; i++)
         {
             var rect = new Crop(edges[i], top, edges[i + 1] - edges[i], bottom - top);
             using var frame = new ExtractionFrame(
                 SpriteExtraction.Extract(source, rect, SKColors.White, 32, 32),
-                footX[i] - rect.X, footY[i] - rect.Y);
+                bodyCenterX[i] - rect.X, groundY[i] - rect.Y);
             var pixels = frame.Pixels.Pixels;
             Require(pixels.Any(p => p.Alpha == 0) && pixels.Any(p => p.Alpha >= 240),
                 $"Bailey frame {i} lacks either transparent or near-opaque pixels.");

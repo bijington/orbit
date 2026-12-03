@@ -40,7 +40,6 @@
             <controls:ColorPicker x:Name="ColorPicker" />
             
             <Button Clicked="Button_OnClicked" Text="Export" />
-            <Button Clicked="OpenExtraction" Text="Extract Sprites" />
         </VerticalStackLayout>
         
         <GraphicsView 

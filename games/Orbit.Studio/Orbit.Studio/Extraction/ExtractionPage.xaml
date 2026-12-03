@@ -2,57 +2,113 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Orbit.Studio.Extraction.ExtractionPage"
-             Title="Extract Sprites">
+             Title="Sprite Sheet Editor">
     <ScrollView>
-        <VerticalStackLayout Padding="16" Spacing="8">
-            <Button Text="Import PNG" Clicked="Import" />
-            <Label x:Name="SourceInfo" />
-            <ScrollView x:Name="SourceViewport" Orientation="Both" HeightRequest="320" IsVisible="False">
-                <AbsoluteLayout x:Name="SourceSurface" HorizontalOptions="Start" VerticalOptions="Start">
-                    <Image x:Name="SourcePreview" Aspect="Fill"
-                           AbsoluteLayout.LayoutBounds="0,0,1,1" AbsoluteLayout.LayoutFlags="All" />
-                    <Border x:Name="CropOutline" Stroke="#F1A536" StrokeThickness="2"
-                            IsVisible="False" InputTransparent="True" />
-                </AbsoluteLayout>
-            </ScrollView>
-            <Label Text="Source zoom" />
-            <Slider x:Name="Zoom" Minimum="0.125" Maximum="2" Value="0.375" ValueChanged="ZoomChanged" />
-            <Label Text="Crop in source pixels, from the top left" />
-            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
-                <Entry x:Name="CropX" TextChanged="CropChanged" Placeholder="X" Text="0" Keyboard="Numeric" />
-                <Entry x:Name="CropY" TextChanged="CropChanged" Grid.Column="1" Placeholder="Y" Text="0" Keyboard="Numeric" />
-                <Entry x:Name="CropWidth" TextChanged="CropChanged" Grid.Column="2" Placeholder="Width" Keyboard="Numeric" />
-                <Entry x:Name="CropHeight" TextChanged="CropChanged" Grid.Column="3" Placeholder="Height" Keyboard="Numeric" />
-            </Grid>
-            <Label Text="Paper color and mask thresholds. Set both thresholds to zero for a raw crop." />
-            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                <Entry x:Name="Paper" Placeholder="Paper RRGGBB" Text="FFFFFF" />
-                <Entry x:Name="Tolerance" Grid.Column="1" Placeholder="Tolerance" Text="32" Keyboard="Numeric" />
-                <Entry x:Name="Feather" Grid.Column="2" Placeholder="Feather" Text="32" Keyboard="Numeric" />
-            </Grid>
-            <Button Text="Preview Crop" Clicked="PreviewCrop" />
-            <Picker x:Name="Backdrop" Title="Preview background" SelectedIndexChanged="BackdropChanged" />
-            <Grid HeightRequest="256" WidthRequest="256" HorizontalOptions="Center">
-                <GraphicsView x:Name="Checkerboard" InputTransparent="True" />
-                <Image x:Name="Preview" Aspect="AspectFit" />
-            </Grid>
-            <Button Text="Save Crop PNG" Clicked="SaveCrop" />
-
-            <Label Text="Ground anchor in crop pixels. Frames use a 256 × 256 canvas at source scale." />
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Entry x:Name="GroundXEntry" Placeholder="Ground X" Keyboard="Numeric" />
-                <Entry x:Name="GroundYEntry" Grid.Column="1" Placeholder="Ground Y" Keyboard="Numeric" />
-            </Grid>
-            <Button Text="Append Frame" Clicked="AppendFrame" />
-            <Button Text="Remove Last Frame" Clicked="RemoveFrame" />
-            <Picker x:Name="Direction" Title="Walk direction" />
-            <HorizontalStackLayout Spacing="8">
-                <CheckBox x:Name="Loop" IsChecked="True" />
-                <Label Text="Loop" VerticalOptions="Center" />
-                <Button x:Name="PlayButton" Text="Play Walk" Clicked="TogglePlayback" />
-            </HorizontalStackLayout>
-            <Button Text="Export Walk PNGs and Manifest" Clicked="ExportWalk" />
-            <Label x:Name="Status" />
-        </VerticalStackLayout>
+        <Grid x:Name="Workspace" Padding="16" ColumnSpacing="24" RowSpacing="20"
+              ColumnDefinitions="*" RowDefinitions="Auto,Auto">
+            <VerticalStackLayout Spacing="8">
+                <Button x:Name="ImportButton" Text="Import PNG" Clicked="Import" />
+                <Label x:Name="SourceInfo" />
+                <Grid x:Name="SourcePane" HeightRequest="320" IsVisible="False">
+                    <ScrollView x:Name="SourceViewport" Orientation="Both">
+                        <AbsoluteLayout x:Name="SourceSurface" HorizontalOptions="Start" VerticalOptions="Start">
+                            <Image x:Name="SourcePreview" Aspect="Fill"
+                                   AbsoluteLayout.LayoutBounds="0,0,1,1" AbsoluteLayout.LayoutFlags="All" />
+                            <GraphicsView x:Name="PanGestureLayer" BackgroundColor="Transparent" InputTransparent="True"
+                                          AbsoluteLayout.LayoutBounds="0,0,1,1" AbsoluteLayout.LayoutFlags="All"
+                                          StartInteraction="PanDragStarted" DragInteraction="PanDragged"
+                                          EndInteraction="PanDragEnded" CancelInteraction="PanDragCanceled" />
+                            <Border x:Name="CropOutline" Stroke="#F1A536" StrokeThickness="2"
+                                    IsVisible="False" InputTransparent="True" />
+                        </AbsoluteLayout>
+                    </ScrollView>
+                    <GraphicsView x:Name="CropGestureLayer" BackgroundColor="Transparent"
+                                  StartInteraction="CropDragStarted" DragInteraction="CropDragged"
+                                  EndInteraction="CropDragEnded" CancelInteraction="CropDragCanceled" />
+                </Grid>
+                <VerticalStackLayout x:Name="SourceTools" IsVisible="False" Spacing="8">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button x:Name="DrawModeButton" Text="Draw Crop" Clicked="DrawModeClicked" />
+                        <Button x:Name="PanModeButton" Grid.Column="1" Text="Pan Sheet" Clicked="PanModeClicked" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Label Text="Zoom" VerticalOptions="Center" />
+                        <Slider Grid.Column="1" x:Name="Zoom" Minimum="0.125" Maximum="2" Value="0.375" ValueChanged="ZoomChanged" />
+                    </Grid>
+                    <Label x:Name="CropInstructions" />
+                    <Grid x:Name="CropActions" ColumnDefinitions="*,*" ColumnSpacing="8" IsEnabled="False">
+                        <Button Text="Preview Crop" Clicked="PreviewCrop" />
+                        <Button Grid.Column="1" Text="Add Frame" Clicked="AppendFrame" />
+                    </Grid>
+                    <Button x:Name="CropSettingsButton" Text="Show Crop Settings" Clicked="ToggleCropSettings" />
+                    <VerticalStackLayout x:Name="CropSettings" IsVisible="False" Spacing="8">
+                        <Label Text="Crop bounds in source pixels (X, Y, width, height)" />
+                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
+                            <Entry x:Name="CropX" TextChanged="CropChanged" Placeholder="X" Text="0" Keyboard="Numeric" />
+                            <Entry x:Name="CropY" TextChanged="CropChanged" Grid.Column="1" Placeholder="Y" Text="0" Keyboard="Numeric" />
+                            <Entry x:Name="CropWidth" TextChanged="CropChanged" Grid.Column="2" Placeholder="Width" Keyboard="Numeric" />
+                            <Entry x:Name="CropHeight" TextChanged="CropChanged" Grid.Column="3" Placeholder="Height" Keyboard="Numeric" />
+                        </Grid>
+                        <Label Text="Paper color and mask thresholds. Set both thresholds to zero for a raw crop." />
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                            <Entry x:Name="Paper" Placeholder="Paper RRGGBB" Text="FFFFFF" />
+                            <Entry x:Name="Tolerance" Grid.Column="1" Placeholder="Tolerance" Text="32" Keyboard="Numeric" />
+                            <Entry x:Name="Feather" Grid.Column="2" Placeholder="Feather" Text="32" Keyboard="Numeric" />
+                        </Grid>
+                        <Label Text="Ground anchor in crop pixels. Leave blank for automatic placement." />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Entry x:Name="GroundXEntry" Placeholder="Ground X" Keyboard="Numeric" />
+                            <Entry x:Name="GroundYEntry" Grid.Column="1" Placeholder="Ground Y" Keyboard="Numeric" />
+                        </Grid>
+                        <Button x:Name="SaveCropButton" Text="Save Crop PNG" Clicked="SaveCrop" IsEnabled="False" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+            <VerticalStackLayout x:Name="ReviewTools" Grid.Row="1" Spacing="8">
+                <Label x:Name="Status" />
+                <Picker x:Name="Backdrop" Title="Preview background" SelectedIndexChanged="BackdropChanged" />
+                <Grid x:Name="PreviewHost" HeightRequest="256" WidthRequest="256" HorizontalOptions="Center">
+                    <GraphicsView x:Name="Checkerboard" InputTransparent="True" />
+                    <Image x:Name="Preview" Aspect="AspectFit" />
+                    <Image x:Name="PreviousFrameOverlay" Aspect="AspectFit" Opacity="0.35" InputTransparent="True" />
+                    <GraphicsView x:Name="AnchorGuide" IsVisible="False" InputTransparent="True" />
+                </Grid>
+                <VerticalStackLayout x:Name="FrameReview" IsVisible="False" Spacing="8">
+                    <Label Text="Frame sequence" FontAttributes="Bold" />
+                    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Always" HeightRequest="114">
+                        <HorizontalStackLayout x:Name="FrameStrip" Spacing="8" />
+                    </ScrollView>
+                    <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
+                        <Button x:Name="PreviousButton" Text="Previous Frame" Clicked="PreviousFrame" />
+                        <Label x:Name="FramePosition" Grid.Column="1" VerticalOptions="Center" />
+                        <Button x:Name="NextButton" Grid.Column="2" Text="Next Frame" Clicked="NextFrame" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <Button x:Name="MoveEarlierButton" Text="Move Earlier" Clicked="MoveEarlier" />
+                        <Button x:Name="MoveLaterButton" Grid.Column="1" Text="Move Later" Clicked="MoveLater" />
+                        <Button x:Name="RemoveButton" Grid.Column="2" Text="Remove Frame" Clicked="RemoveFrame" />
+                    </Grid>
+                    <Picker x:Name="ReviewMode" Title="Frame preview mode" SelectedIndexChanged="ReviewModeChanged" />
+                    <HorizontalStackLayout Spacing="8">
+                        <CheckBox x:Name="ShowAnchor" IsChecked="True" CheckedChanged="OverlayChanged" />
+                        <Label Text="Show centerline and ground" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Grid x:Name="AnchorEditor" ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <Entry x:Name="ReviewAnchorX" Placeholder="Frame anchor X" Keyboard="Numeric" />
+                        <Entry x:Name="ReviewAnchorY" Grid.Column="1" Placeholder="Frame anchor Y" Keyboard="Numeric" />
+                        <Button Grid.Column="2" Text="Apply Anchor" Clicked="ApplyAnchor" />
+                    </Grid>
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="ClipActions" IsVisible="False" Spacing="8">
+                    <Picker x:Name="Direction" Title="Walk direction" />
+                    <HorizontalStackLayout Spacing="8">
+                        <CheckBox x:Name="Loop" IsChecked="True" CheckedChanged="OverlayChanged" />
+                        <Label Text="Loop" VerticalOptions="Center" />
+                        <Button x:Name="PlayButton" Text="Play Walk" Clicked="TogglePlayback" />
+                    </HorizontalStackLayout>
+                    <Button Text="Export Walk PNGs and Manifest" Clicked="ExportWalk" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </Grid>
     </ScrollView>
 </ContentPage>

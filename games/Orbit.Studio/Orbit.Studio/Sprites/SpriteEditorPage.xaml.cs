@@ -10,9 +10,6 @@ public partial class SpriteEditorPage : ContentPage, IDrawable
         BindingContext = this;
     }
 
-    private async void OpenExtraction(object? sender, EventArgs e) =>
-        await Navigation.PushAsync(new Extraction.ExtractionPage());
-
     private int width = 16;
     private int height = 16;
     private IList<Pixel> pixels = [];

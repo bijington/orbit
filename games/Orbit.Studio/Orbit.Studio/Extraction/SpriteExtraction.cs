@@ -7,6 +7,32 @@ internal readonly record struct Crop(int X, int Y, int Width, int Height)
     public bool Fits(int width, int height) =>
         X >= 0 && Y >= 0 && Width > 0 && Height > 0 &&
         X <= width - Width && Y <= height - Height;
+
+    public bool Contains(double x, double y) => x >= X && x < X + Width && y >= Y && y < Y + Height;
+
+    public Crop MoveBy(double deltaX, double deltaY, int imageWidth, int imageHeight) =>
+        this with
+        {
+            X = (int)Math.Round(Math.Clamp(X + deltaX, 0, imageWidth - Width), MidpointRounding.AwayFromZero),
+            Y = (int)Math.Round(Math.Clamp(Y + deltaY, 0, imageHeight - Height), MidpointRounding.AwayFromZero)
+        };
+
+    public static (double X, double Y) ToSourcePoint(double x, double y, double scrollX, double scrollY, double zoom) =>
+        ((x + scrollX) / zoom, (y + scrollY) / zoom);
+
+    public static Crop? FromDrag(double startX, double startY, double endX, double endY, int width, int height)
+    {
+        var minX = Math.Clamp(Math.Min(startX, endX), 0, width);
+        var minY = Math.Clamp(Math.Min(startY, endY), 0, height);
+        var maxX = Math.Clamp(Math.Max(startX, endX), 0, width);
+        var maxY = Math.Clamp(Math.Max(startY, endY), 0, height);
+        if (minX >= maxX || minY >= maxY)
+            return null;
+
+        var left = (int)Math.Floor(minX);
+        var top = (int)Math.Floor(minY);
+        return new Crop(left, top, (int)Math.Ceiling(maxX) - left, (int)Math.Ceiling(maxY) - top);
+    }
 }
 
 internal sealed record ExtractionFrame(SKBitmap Pixels, int AnchorX, int AnchorY) : IDisposable
@@ -121,6 +147,44 @@ internal static class SpriteExtraction
         }
         aligned.Pixels = pixels;
         return aligned;
+    }
+
+    public static SKBitmap Overlay(IReadOnlyList<SKBitmap> frames)
+    {
+        if (frames.Count == 0 || frames.Any(frame => frame.Width != CanvasSize || frame.Height != CanvasSize))
+            throw new ArgumentException("An overlay requires aligned frames.", nameof(frames));
+
+        var totals = new (long Red, long Green, long Blue, long Alpha)[CanvasSize * CanvasSize];
+        foreach (var frame in frames)
+        {
+            var pixels = frame.Pixels;
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var pixel = pixels[i];
+                ref var total = ref totals[i];
+                total.Red += pixel.Red * pixel.Alpha;
+                total.Green += pixel.Green * pixel.Alpha;
+                total.Blue += pixel.Blue * pixel.Alpha;
+                total.Alpha += pixel.Alpha;
+            }
+        }
+
+        // Average premultiplied color and alpha, then convert back to straight RGBA.
+        // Coincident poses stay solid, and no frame obscures another because of its order.
+        var overlayPixels = new SKColor[totals.Length];
+        for (var i = 0; i < totals.Length; i++)
+        {
+            var (red, green, blue, alpha) = totals[i];
+            if (alpha == 0)
+                continue;
+
+            overlayPixels[i] = new SKColor((byte)(red / alpha), (byte)(green / alpha), (byte)(blue / alpha),
+                (byte)((alpha + frames.Count / 2) / frames.Count));
+        }
+
+        var overlay = new SKBitmap(frames[0].Info);
+        overlay.Pixels = overlayPixels;
+        return overlay;
     }
 
     public static void WritePng(SKBitmap bitmap, Stream output)
