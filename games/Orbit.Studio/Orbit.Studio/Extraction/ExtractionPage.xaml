@@ -7,7 +7,11 @@
         <Grid x:Name="Workspace" Padding="16" ColumnSpacing="24" RowSpacing="20"
               ColumnDefinitions="*" RowDefinitions="Auto,Auto">
             <VerticalStackLayout Spacing="8">
-                <Button x:Name="ImportButton" Text="Import PNG" Clicked="Import" />
+                <Grid x:Name="ProjectTools" ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <Button Text="Open Project" Clicked="OpenProject" />
+                    <Button x:Name="SaveProjectButton" Grid.Column="1" Text="Save Project" Clicked="SaveProject" IsEnabled="False" />
+                    <Button Grid.Column="2" Text="Import PNG" Clicked="Import" />
+                </Grid>
                 <Label x:Name="SourceInfo" />
                 <Grid x:Name="SourcePane" HeightRequest="320" IsVisible="False">
                     <ScrollView x:Name="SourceViewport" Orientation="Both">

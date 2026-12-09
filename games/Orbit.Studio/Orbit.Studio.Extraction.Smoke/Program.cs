@@ -94,14 +94,16 @@ static void VerifyBailey(string sourcePath, string outputPath)
     const int top = 326;
     const int bottom = 426;
     var frames = new List<SKBitmap>();
+    var recipes = new List<ProjectFrame>();
     try
     {
         for (var i = 0; i < bodyCenterX.Length; i++)
         {
             var rect = new Crop(edges[i], top, edges[i + 1] - edges[i], bottom - top);
-            using var frame = new ExtractionFrame(
-                SpriteExtraction.Extract(source, rect, SKColors.White, 32, 32),
-                bodyCenterX[i] - rect.X, groundY[i] - rect.Y);
+            var recipe = new CropRecipe(rect, "FFFFFF", 32, 32);
+            var savedFrame = new ProjectFrame(i % 2, recipe, bodyCenterX[i] - rect.X, groundY[i] - rect.Y);
+            recipes.Add(savedFrame);
+            using var frame = new ExtractionFrame(recipe.Extract(source), savedFrame.AnchorX, savedFrame.AnchorY);
             var pixels = frame.Pixels.Pixels;
             Require(pixels.Any(p => p.Alpha == 0) && pixels.Any(p => p.Alpha >= 240),
                 $"Bailey frame {i} lacks either transparent or near-opaque pixels.");
@@ -138,8 +140,49 @@ static void VerifyBailey(string sourcePath, string outputPath)
             Require(frame.Width == 256 && frame.Height == 256 &&
                     frame.Pixels.SequenceEqual(frames[i].Pixels), "Exported frame differs from the preview pixels.");
         }
+        var draft = new ProjectDraft("164", "326", "54", "100", "FFFFFF", "32", "32", "28", "95");
+        var sourcePng = File.ReadAllBytes(sourcePath);
+        var project = new StudioProject(StudioProject.CurrentVersion,
+            [new ProjectSheet(Path.GetFileName(sourcePath), sourcePng), new ProjectSheet("second-sheet.png", sourcePng)],
+            1, recipes.ToArray(), draft, "down", true, 2);
+        using var projectData = new MemoryStream();
+        project.Write(projectData);
+        projectData.Position = 0;
+        var reopened = StudioProject.Read(projectData);
+        Require(reopened.Frames.SequenceEqual(recipes) && reopened.Draft == draft &&
+                reopened.Direction == project.Direction && reopened.Loop && reopened.SelectedFrame == 2 &&
+                reopened.ActiveSheet == 1 && reopened.Sheets.Select(sheet => sheet.Name)
+                    .SequenceEqual(project.Sheets.Select(sheet => sheet.Name)) &&
+                reopened.Sheets.All(sheet => SHA256.HashData(sheet.Png).SequenceEqual(before)),
+            "Reopening the project changed the artwork or editable settings.");
+
+        using var firstSheet = reopened.Sheets[0].Decode();
+        using var secondSheet = reopened.Sheets[1].Decode();
+        SKBitmap[] reopenedSheets = [firstSheet, secondSheet];
+        var reopenedFrames = new List<SKBitmap>();
+        try
+        {
+            foreach (var frame in reopened.Frames)
+            {
+                using var crop = new ExtractionFrame(frame.Crop.Extract(reopenedSheets[frame.Sheet]), frame.AnchorX, frame.AnchorY);
+                reopenedFrames.Add(SpriteExtraction.Align(crop));
+            }
+
+            var reopenedOutput = ClipExport.Write(outputPath, reopenedFrames, reopened.Direction, reopened.Loop);
+            foreach (var file in Directory.EnumerateFiles(output))
+            {
+                Require(File.ReadAllBytes(file).SequenceEqual(File.ReadAllBytes(
+                    Path.Combine(reopenedOutput, Path.GetFileName(file)))), "Reopening changed the exported clip.");
+            }
+        }
+        finally
+        {
+            foreach (var frame in reopenedFrames)
+                frame.Dispose();
+        }
+
         Require(before.SequenceEqual(SHA256.HashData(File.ReadAllBytes(sourcePath))), "Source file changed.");
-        Console.WriteLine($"Bailey six-frame export passed. {output}");
+        Console.WriteLine($"Bailey six-frame project reopened with byte-identical PNG and manifest export. {output}");
     }
     finally
     {

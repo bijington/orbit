@@ -8,6 +8,7 @@
     <ItemGroup>
         <Compile Include="../Orbit.Studio/Extraction/SpriteExtraction.cs" Link="SpriteExtraction.cs" />
         <Compile Include="../Orbit.Studio/Extraction/ClipExport.cs" Link="ClipExport.cs" />
+        <Compile Include="../Orbit.Studio/Extraction/StudioProject.cs" Link="StudioProject.cs" />
         <PackageReference Include="SkiaSharp" Version="3.119.1" Condition="'$(LocalSkiaDirectory)' == ''" />
         <Reference Include="SkiaSharp" Condition="'$(LocalSkiaDirectory)' != ''">
             <HintPath>$(LocalSkiaDirectory)/SkiaSharp.dll</HintPath>

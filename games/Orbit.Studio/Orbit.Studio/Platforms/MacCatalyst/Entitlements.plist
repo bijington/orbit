@@ -6,8 +6,8 @@
         <!-- App Sandbox must be enabled to distribute a MacCatalyst app through the Mac App Store. -->
         <key>com.apple.security.app-sandbox</key>
         <true/>
-        <!-- Read access is limited to files explicitly chosen in the open dialog. -->
-        <key>com.apple.security.files.user-selected.read-only</key>
+        <!-- Access is limited to files explicitly chosen in Open and Save dialogs. -->
+        <key>com.apple.security.files.user-selected.read-write</key>
         <true/>
         <!-- When App Sandbox is enabled, this value is required to open outgoing network connections. -->
         <key>com.apple.security.network.client</key>

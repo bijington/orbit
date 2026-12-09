@@ -8,6 +8,7 @@ public partial class ExtractionPage : ContentPage
     private readonly List<WalkFrame> frames = [];
     private readonly IDispatcherTimer playback;
     private SKBitmap? source;
+    private ProjectSheet? activeSheet;
     private ImageSource? clipOverlay;
     private int frameIndex = -1;
     private bool sideBySide;
@@ -82,6 +83,7 @@ public partial class ExtractionPage : ContentPage
         StopPlayback();
         source?.Dispose();
         source = null;
+        activeSheet = null;
         foreach (var frame in frames)
             frame.Dispose();
         frames.Clear();
@@ -93,35 +95,32 @@ public partial class ExtractionPage : ContentPage
 
     private async void Import(object? sender, EventArgs e)
     {
-        ImportButton.IsEnabled = false;
+        ProjectTools.IsEnabled = false;
         Status.Text = "Choose a PNG sprite sheet.";
         try
         {
-            if (await PickPngAsync() is not { } picked)
+            var sheet = await OpenFileAsync(project: false, (name, input) =>
+            {
+                using var buffer = new MemoryStream();
+                input.CopyTo(buffer);
+                return new ProjectSheet(name, buffer.ToArray());
+            });
+            if (sheet is null)
             {
                 Status.Text = "Import canceled.";
                 return;
             }
 
-            var (name, imported) = picked;
-            ImageSource preview;
+            var bitmap = sheet.Decode();
             try
             {
-                preview = ToPreview(imported);
+                SetSource(sheet, bitmap, ToPreview(bitmap));
             }
             catch
             {
-                imported.Dispose();
+                bitmap.Dispose();
                 throw;
             }
-            source?.Dispose();
-            source = imported;
-            SourcePreview.Source = preview;
-            SourceInfo.Text = $"{name} · {source.Width} × {source.Height} pixels";
-            SourcePane.IsVisible = true;
-            SourceTools.IsVisible = true;
-            SetCropMode(draw: true);
-            UpdateSourceSize();
             Status.Text = "Draw around one pose to start your sequence.";
         }
         catch (Exception ex)
@@ -130,26 +129,22 @@ public partial class ExtractionPage : ContentPage
         }
         finally
         {
-            ImportButton.IsEnabled = true;
+            ProjectTools.IsEnabled = true;
         }
     }
 
-    private static async Task<(string Name, SKBitmap Bitmap)?> PickPngAsync()
+    private void SetSource(ProjectSheet sheet, SKBitmap bitmap, ImageSource preview)
     {
-#if MACCATALYST
-        return await SpriteSheetPicker.PickPngAsync();
-#else
-        var file = await FilePicker.Default.PickAsync(new PickOptions
-        {
-            PickerTitle = "Import PNG",
-            FileTypes = FilePickerFileType.Png
-        });
-        if (file is null)
-            return null;
-
-        await using var input = await file.OpenReadAsync();
-        return (file.FileName, SpriteExtraction.Import(input));
-#endif
+        source?.Dispose();
+        source = bitmap;
+        activeSheet = sheet;
+        SourcePreview.Source = preview;
+        SourceInfo.Text = $"{sheet.Name} · {bitmap.Width} × {bitmap.Height} pixels";
+        SourcePane.IsVisible = true;
+        SourceTools.IsVisible = true;
+        SaveProjectButton.IsEnabled = true;
+        SetCropMode(draw: true);
+        UpdateSourceSize();
     }
 
     private void ZoomChanged(object? sender, ValueChangedEventArgs e)
@@ -356,12 +351,14 @@ public partial class ExtractionPage : ContentPage
     {
         var anchorX = string.IsNullOrWhiteSpace(GroundXEntry.Text) ? (int?)null : ReadInt(GroundXEntry, "Ground X");
         var anchorY = string.IsNullOrWhiteSpace(GroundYEntry.Text) ? (int?)null : ReadInt(GroundYEntry, "Ground Y");
-        var bitmap = ReadCrop();
+        var sheet = activeSheet ?? throw new InvalidOperationException("Import a PNG first.");
+        var recipe = ReadCropRecipe();
+        var bitmap = recipe.Extract(source!);
         var crop = new ExtractionFrame(bitmap, anchorX ?? bitmap.Width / 2,
             anchorY ?? Math.Min(bitmap.Height, SpriteExtraction.GroundY));
         try
         {
-            frames.Add(CreateWalkFrame(crop));
+            frames.Add(CreateWalkFrame(crop, sheet, recipe));
         }
         catch
         {
@@ -461,7 +458,7 @@ public partial class ExtractionPage : ContentPage
             AnchorX = ReadInt(ReviewAnchorX, "Frame anchor X"),
             AnchorY = ReadInt(ReviewAnchorY, "Frame anchor Y")
         };
-        frames[frameIndex] = CreateWalkFrame(crop);
+        frames[frameIndex] = CreateWalkFrame(crop, current.Sheet, current.Recipe);
         current.Bitmap.Dispose();
         clipOverlay = null;
         RebuildFrameStrip();
@@ -469,12 +466,12 @@ public partial class ExtractionPage : ContentPage
         Status.Text = $"Updated the ground anchor for frame {frameIndex + 1}.";
     });
 
-    private static WalkFrame CreateWalkFrame(ExtractionFrame crop)
+    private static WalkFrame CreateWalkFrame(ExtractionFrame crop, ProjectSheet sheet, CropRecipe recipe)
     {
         var aligned = SpriteExtraction.Align(crop);
         try
         {
-            return new WalkFrame(crop, aligned, ToPreview(aligned));
+            return new WalkFrame(crop, aligned, ToPreview(aligned), sheet, recipe);
         }
         catch
         {
@@ -604,12 +601,15 @@ public partial class ExtractionPage : ContentPage
     {
         if (source is null)
             throw new InvalidOperationException("Import a PNG first.");
-        if (Paper.Text?.Trim().TrimStart('#') is not { Length: 6 } hex || !SKColor.TryParse(hex, out var paper))
-            throw new ArgumentException("Enter a six-digit paper color such as FFFFFF.");
+        return ReadCropRecipe().Extract(source);
+    }
 
+    private CropRecipe ReadCropRecipe()
+    {
         if (!TryReadBounds(out var bounds))
             throw new ArgumentException("Enter whole numbers for the crop origin, width, and height.");
-        return SpriteExtraction.Extract(source, bounds, paper, ReadInt(Tolerance, "Tolerance"), ReadInt(Feather, "Feather"));
+        return new CropRecipe(bounds, Paper.Text?.Trim().TrimStart('#') ?? "",
+            ReadInt(Tolerance, "Tolerance"), ReadInt(Feather, "Feather"));
     }
 
     private bool TryReadBounds(out Crop bounds)
@@ -653,7 +653,8 @@ public partial class ExtractionPage : ContentPage
         AllFrames
     }
 
-    private sealed record WalkFrame(ExtractionFrame Crop, SKBitmap Bitmap, ImageSource Preview) : IDisposable
+    private sealed record WalkFrame(ExtractionFrame Crop, SKBitmap Bitmap, ImageSource Preview,
+        ProjectSheet Sheet, CropRecipe Recipe) : IDisposable
     {
         public void Dispose()
         {
