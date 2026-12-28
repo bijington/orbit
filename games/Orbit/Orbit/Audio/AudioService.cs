@@ -36,6 +36,49 @@ public class AudioService
         }
     }
 
+#if IOS || MACCATALYST
+    private Task pulsePlayback = Task.CompletedTask;
+    private IAudioPlayer pulse;
+#endif
+
+    public void PlayPulse()
+    {
+#if IOS || MACCATALYST
+        // Restarting a still-playing effect can block the display callback.
+        // This player belongs exclusively to one worker at a time. Drop stale
+        // requests instead of queuing a burst of sounds if playback stalls.
+        if (!pulsePlayback.IsCompleted)
+        {
+            return;
+        }
+
+        pulsePlayback = Task.Run(async () =>
+        {
+            try
+            {
+                if (pulse == null)
+                {
+                    using var stream = await fileSystem.OpenAppPackageFileAsync(AudioItem.SoundEffect.Pulse);
+                    pulse = audioManager.CreatePlayer(stream);
+                    pulse.Volume = 0.3;
+                }
+                if (pulse.IsPlaying)
+                {
+                    pulse.Stop();
+                }
+                pulse.Play();
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine($"Pulse playback failed: {error.Message}");
+            }
+        });
+#else
+        Stop(AudioItem.SoundEffect.Pulse);
+        _ = Play(AudioItem.SoundEffect.Pulse, false);
+#endif
+    }
+
     public void Stop(string audioItem)
     {
         if (players.TryGetValue(audioItem, out var audioPlayer))

@@ -17,6 +17,6 @@ public class MockServiceScope : IServiceScope
 
     public void Dispose()
     {
-        throw new NotImplementedException();
+        // The mock owns no resources.
     }
 }

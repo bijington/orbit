@@ -28,5 +28,6 @@ public class Movement
         this.speed = speed;
     }
 
-    // TODO: Should this handle the actual change in bounds for the GameObject also?
+    // Existing movement and battery constants are tuned per frame at 60 Hz.
+    internal static float FrameScale(double milliseconds) => (float)(milliseconds * 60 / 1000);
 }

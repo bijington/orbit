@@ -26,7 +26,7 @@ public class Gun : GameObject
 
         if (elapsed >= firingSpeed)
         {
-            elapsed = 0;
+            elapsed -= firingSpeed;
 
             Pulse pulse = serviceProvider.GetRequiredService<Pulse>();
 
@@ -39,8 +39,7 @@ public class Gun : GameObject
 
             CurrentScene.Add(pulse);
 
-            this.audioService.Stop(AudioItem.SoundEffect.Pulse);
-            _ = this.audioService.Play(AudioItem.SoundEffect.Pulse, false);
+            audioService.PlayPulse();
         }
     }
 }

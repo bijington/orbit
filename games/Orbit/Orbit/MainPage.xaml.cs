@@ -24,6 +24,10 @@ public partial class MainPage : ContentPage
         InitializeComponent();
 
         this.gameSceneManager = gameSceneManager;
+        if (gameSceneManager is GameSceneManager engine)
+        {
+            engine.FrameRate = 120;
+        }
         this.userInputManager = userInputManager;
         this.audioService = audioService;
         this.deviceDisplay = deviceDisplay;

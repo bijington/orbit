@@ -44,7 +44,7 @@ public class Battery : GameObject
         {
             if (cooldownMilliseconds == 0)
             {
-                batteryLevel = Math.Clamp(batteryLevel + batteryDrain, 0, batteryMaximum);
+                batteryLevel = Math.Clamp(batteryLevel + batteryDrain * Movement.FrameScale(millisecondsSinceLastUpdate), 0, batteryMaximum);
                 BatteryLevel = batteryLevel / batteryMaximum;
             }
             else

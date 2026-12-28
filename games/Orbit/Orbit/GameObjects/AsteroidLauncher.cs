@@ -5,27 +5,19 @@ namespace Orbit.GameObjects;
 public class AsteroidLauncher : GameObject
 {
     private readonly IServiceProvider serviceProvider;
-    private readonly IGameSceneManager gameSceneManager;
-    DateTime lastSpawn;
-    DateTime lastUpdate;
-    readonly Random random;
-    double spawnMaximum = 5;
-    double nextSpawn;
+    private readonly Random random = new();
+    private const double SpawnInterval = 2000;
+    private double elapsed = SpawnInterval;
 
-    public AsteroidLauncher(
-        IServiceProvider serviceProvider,
-        IGameSceneManager gameSceneManager)
+    public AsteroidLauncher(IServiceProvider serviceProvider)
     {
         this.serviceProvider = serviceProvider;
-        this.gameSceneManager = gameSceneManager;
-        random = new Random();
-
-        nextSpawn = random.NextDouble() * spawnMaximum;
     }
 
     public override void Update(double millisecondsSinceLastUpdate)
     {
-        if ((lastUpdate - lastSpawn).TotalSeconds > 2)
+        elapsed += millisecondsSinceLastUpdate;
+        if (elapsed >= SpawnInterval)
         {
             Asteroid asteroid = serviceProvider.GetRequiredService<Asteroid>();
 
@@ -83,10 +75,7 @@ public class AsteroidLauncher : GameObject
 
             CurrentScene.Add(asteroid);
 
-            lastSpawn = DateTime.UtcNow;
-            nextSpawn = double.MaxValue;//random.NextDouble() * spawnMaximum;
+            elapsed -= SpawnInterval;
         }
-
-        lastUpdate = DateTime.UtcNow;
     }
 }

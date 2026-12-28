@@ -83,8 +83,9 @@ public class Pulse : GameObject
     {
         base.Update(millisecondsSinceLastUpdate);
 
-        x += movement.SpeedX;
-        y += movement.SpeedY;
+        var scale = Movement.FrameScale(millisecondsSinceLastUpdate);
+        x += movement.SpeedX * scale;
+        y += movement.SpeedY * scale;
 
         if (x <= -0.1 || x >= 1.1 || y <= -0.1 || y >= 1.1)
         {

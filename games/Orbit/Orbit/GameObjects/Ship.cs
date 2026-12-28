@@ -82,6 +82,6 @@ public class Ship : GameObject
     {
         base.Update(millisecondsSinceLastUpdate);
 
-        angle = (angle + this.thruster.Thrust) % 360;
+        angle = (angle + this.thruster.Thrust * Movement.FrameScale(millisecondsSinceLastUpdate)) % 360;
     }
 }
