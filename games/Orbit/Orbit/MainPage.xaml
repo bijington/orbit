@@ -7,14 +7,15 @@
     BackgroundColor="Black">
 
     <Grid>
-        <Image
-            Source="space.png"
-            Aspect="Fill" />
-
         <engine:GameSceneView
             x:Name="GameView"
             StartInteraction="OnGameViewStartInteraction"
             EndInteraction="OnGameViewEndInteraction" />
+
+        <GraphicsView
+            x:Name="HudView"
+            InputTransparent="True"
+            BackgroundColor="Transparent" />
 
         <Label
             Text="Orbital Defence"
@@ -144,11 +145,11 @@
             IsVisible="False"
             StrokeThickness="10"
             WidthRequest="340"
-            HeightRequest="340"
+            HeightRequest="390"
             Stroke="White">
 
             <Border.StrokeShape>
-                <Path Data="M0,50 L30,0 L340,0 L340,290 L310,340 L0,340 Z" />
+                <Path Data="M0,50 L30,0 L340,0 L340,340 L310,390 L0,390 Z" />
             </Border.StrokeShape>
 
             <VerticalStackLayout
@@ -185,6 +186,24 @@
                         TextTransform="Uppercase"
                         Clicked="OnResumeButtonClicked" />
                 </Border>
+
+                <HorizontalStackLayout
+                    WidthRequest="300">
+                    <Label
+                        Text="Lighting"
+                        FontFamily="SpaceMonoBold"
+                        FontSize="20"
+                        TextTransform="Uppercase"
+                        VerticalOptions="Center"
+                        TextColor="White"
+                        WidthRequest="200"/>
+
+                    <Switch
+                        x:Name="LightingSwitch"
+                        IsToggled="True"
+                        Toggled="OnLightingToggled"
+                        HorizontalOptions="End"/>
+                </HorizontalStackLayout>
 
                 <HorizontalStackLayout
                     WidthRequest="300">

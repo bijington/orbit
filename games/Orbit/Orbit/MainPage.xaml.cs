@@ -29,6 +29,7 @@ public partial class MainPage : ContentPage
         this.deviceDisplay = deviceDisplay;
         this.settingsManager = settingsManager;
         this.statisticsManager = statisticsManager;
+        GameView.SizeChanged += (_, _) => ResizeWorld();
         gameSceneManager.StateChanged += OnGameSceneManagerStateChanged;
         gameSceneManager.LoadScene<HomeScene>(GameView);
     }
@@ -40,6 +41,16 @@ public partial class MainPage : ContentPage
         switch (e.State)
         {
             case GameState.Loaded:
+                if (activeScene != null)
+                {
+                    activeScene.HudChanged -= HudView.Invalidate;
+                }
+                activeScene = (OrbitalScene)GameView.Scene;
+                activeScene.Lighting.Enabled = LightingSwitch.IsToggled;
+                HudView.Drawable = activeScene.Hud;
+                activeScene.HudChanged += HudView.Invalidate;
+                HudView.Invalidate();
+                ResizeWorld();
                 Pause.IsVisible = false;
                 PauseMenu.IsVisible = false;
                 GameOverMenu.IsVisible = false;
@@ -51,6 +62,7 @@ public partial class MainPage : ContentPage
                 break;
 
             case GameState.Started:
+                activeScene.ResetTiming();
                 this.deviceDisplay.KeepScreenOn = true;
 
                 await Task.WhenAll(
@@ -151,6 +163,32 @@ public partial class MainPage : ContentPage
     void OnQuitButtonClicked(object sender, EventArgs e)
     {
         gameSceneManager.LoadScene<HomeScene>(GameView);
+    }
+
+    private OrbitalScene activeScene;
+
+    private void ResizeWorld()
+    {
+        if (activeScene == null || GameView.Width <= 0 || GameView.Height <= 0)
+        {
+            return;
+        }
+
+        // Keep the CPU lighting pass bounded without changing the window aspect ratio.
+        var scale = Math.Min(1, Math.Sqrt(307200d / (GameView.Width * GameView.Height)));
+        activeScene.Lighting.LogicalSize = new SizeF(
+            (float)Math.Ceiling(GameView.Width * scale),
+            (float)Math.Ceiling(GameView.Height * scale));
+        GameView.Invalidate();
+    }
+
+    void OnLightingToggled(object sender, ToggledEventArgs e)
+    {
+        if (activeScene != null)
+        {
+            activeScene.Lighting.Enabled = e.Value;
+            GameView.Invalidate();
+        }
     }
 
     void OnDebugSwitchToggled(object sender, ToggledEventArgs e)

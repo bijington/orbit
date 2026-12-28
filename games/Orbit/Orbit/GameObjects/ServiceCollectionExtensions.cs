@@ -14,7 +14,6 @@ public static class ServiceCollectionExtensions
             .AddScoped<Planet>()
             .AddTransient<PlanetHealthIndicator>()
             .AddTransient<ScoreDisplay>()
-            .AddTransient<Shadow>()
             .AddScoped<Ship>()
             .AddTransient<Sun>()
             .AddScoped<Thruster>()
