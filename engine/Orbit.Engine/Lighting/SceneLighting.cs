@@ -9,6 +9,26 @@ public sealed class SceneLighting
     /// <summary>Disable to bypass lighting while retaining all settings.</summary>
     public bool Enabled { get; set; } = true;
 
+    /// <summary>
+    /// Optional positive whole-number world dimensions for aspect-fit presentation.
+    /// Null uses the view size rounded up to whole units.
+    /// </summary>
+    public SizeF? LogicalSize
+    {
+        get;
+        set
+        {
+            if (value is SizeF size && (!ValidDimension(size.Width) || !ValidDimension(size.Height)))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
+            field = value;
+        }
+    }
+
+    private static bool ValidDimension(float size) => size > 0 && size < int.MaxValue && float.IsInteger(size);
+
     /// <summary>Uniform illumination. Defaults to white at unit intensity.</summary>
     public LightSource Ambient { get; } = new();
 

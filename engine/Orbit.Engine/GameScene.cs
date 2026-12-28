@@ -10,7 +10,21 @@ public abstract class GameScene : GameObjectContainer, IGameScene
     /// Optional lighting settings. Null (the default) leaves the scene unlit.
     /// Rendering support depends on the host.
     /// </summary>
-    public SceneLighting? Lighting { get; set; }
+    public SceneLighting? Lighting
+    {
+        get;
+        set
+        {
+            bool changePath = (field is null) != (value is null);
+            field = value;
+            if (changePath)
+            {
+                LightingPathChanged?.Invoke();
+            }
+        }
+    }
+
+    internal event Action? LightingPathChanged;
 #nullable restore
 
     /// <inheritdoc />
