@@ -13,7 +13,75 @@ internal sealed class LightingCompositor(int width, bool bgra = false)
     private static readonly float[] Decode = CreateDecodeTable();
     private static readonly float[] Encode = CreateEncodeTable();
 
+    private readonly byte[] sunlight = new byte[768];
+    private readonly byte[] shadow = new byte[768];
+
+    internal static bool IsSolarScene(SceneLighting scene) =>
+        scene.Enabled && scene.DirectionalLights.Count == 1 && scene.Occluders.Count == 1 &&
+        scene.PointLights.Count == 0 && scene.EmissiveRegions.Count == 0 &&
+        scene.Occluders[0].Enabled && scene.Occluders[0].ShadeAsSphere &&
+        scene.DirectionalLights[0].CastsShadows;
+
     public void Apply(Span<byte> pixels, SceneLighting lighting)
+    {
+        if (IsSolarScene(lighting))
+        {
+            ApplySolar(pixels, lighting);
+            return;
+        }
+        ApplyGeneral(pixels, lighting);
+    }
+
+    // Most of the frame is opaque and either fully illuminated or in full shadow.
+    // Precompute the byte mapping for those two cases, keeping the same linear math.
+    private void ApplySolar(Span<byte> pixels, SceneLighting lighting)
+    {
+        var sun = lighting.DirectionalLights[0];
+        var disk = lighting.Occluders[0];
+        var ambient = lighting.Ambient.Contribution;
+        var direct = sun.Contribution;
+        FillTable(shadow, ambient);
+        FillTable(sunlight, ambient + direct);
+        int stride = width * 4;
+        for (int offset = 0; offset < pixels.Length; offset += stride)
+        {
+            float y = offset / stride + 0.5f;
+            for (int x = 0; x < width; x++)
+            {
+                int p = offset + x * 4;
+                byte alpha = pixels[p + 3];
+                if (alpha == 0)
+                {
+                    continue;
+                }
+                var factor = disk.Transmission(new PointF(x + 0.5f, y), sun);
+                if (alpha == 255 && (factor == 0 || factor == 1))
+                {
+                    var table = factor == 0 ? shadow : sunlight;
+                    pixels[p + red] = table[pixels[p + red]];
+                    pixels[p + 1] = table[256 + pixels[p + 1]];
+                    pixels[p + blue] = table[512 + pixels[p + blue]];
+                    continue;
+                }
+                var light = ambient + direct * factor;
+                pixels[p + red] = Channel(pixels[p + red], alpha, light.X, 0);
+                pixels[p + 1] = Channel(pixels[p + 1], alpha, light.Y, 0);
+                pixels[p + blue] = Channel(pixels[p + blue], alpha, light.Z, 0);
+            }
+        }
+    }
+
+    private static void FillTable(byte[] table, Vector3 light)
+    {
+        for (int i = 0; i < 256; i++)
+        {
+            table[i] = Channel((byte)i, 255, light.X, 0);
+            table[256 + i] = Channel((byte)i, 255, light.Y, 0);
+            table[512 + i] = Channel((byte)i, 255, light.Z, 0);
+        }
+    }
+
+    internal void ApplyGeneral(Span<byte> pixels, SceneLighting lighting)
     {
         if (!lighting.Enabled)
         {

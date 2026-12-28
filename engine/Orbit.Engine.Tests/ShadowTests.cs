@@ -9,6 +9,53 @@ public class ShadowTests
 {
     private static SceneLighting DarkScene() => new() { Ambient = { Intensity = 0 } };
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void SolarPathMatchesGeneralForMovingLightsAndMixedAlpha(bool bgra)
+    {
+        const int width = 101;
+        var compositor = new LightingCompositor(width, bgra);
+        var sun = new DirectionalLight(Vector2.UnitX) { Color = Colors.Coral, Intensity = 1.35f };
+        var disk = new CircleOccluder(new PointF(50.5f, 31.5f), 20) { ShadeAsSphere = true };
+        var scene = new SceneLighting
+        {
+            Ambient = { Color = Colors.CornflowerBlue, Intensity = 0.35f },
+            DirectionalLights = { sun },
+            Occluders = { disk }
+        };
+
+        var original = new byte[width * 63 * 4];
+        var random = new Random(73);
+        for (int i = 0; i < original.Length; i += 4)
+        {
+            byte alpha = (byte)(i % 12 == 0 ? random.Next(256) : 255);
+            original[i + 3] = alpha;
+            for (int channel = 0; channel < 3; channel++)
+            {
+                original[i + channel] = (byte)random.Next(alpha + 1);
+            }
+        }
+
+        for (int frame = 0; frame < 8; frame++)
+        {
+            sun.Direction = new Vector2(MathF.Cos(frame), MathF.Sin(frame));
+            sun.Enabled = frame != 5;
+            scene.Ambient.Intensity = frame / 8f;
+            var actual = (byte[])original.Clone();
+            var expected = (byte[])original.Clone();
+            Assert.That(LightingCompositor.IsSolarScene(scene), Is.True);
+            compositor.ApplyGeneral(expected, scene);
+            compositor.Apply(actual, scene);
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        scene.PointLights.Add(new PointLight(default, 50));
+        Assert.That(LightingCompositor.IsSolarScene(scene), Is.False);
+        scene.PointLights.Clear();
+        disk.Enabled = false;
+        Assert.That(LightingCompositor.IsSolarScene(scene), Is.False);
+    }
+
     [Test]
     public void DirectionAndDiskRejectInvalidGeometry()
     {

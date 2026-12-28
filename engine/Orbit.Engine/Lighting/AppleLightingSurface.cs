@@ -10,6 +10,9 @@ internal sealed class PlatformLightingSurface : IDisposable
     private readonly CGBitmapContext context;
     private readonly byte[] pixels;
     private readonly LightingCompositor compositor;
+    private readonly string mode = Environment.GetEnvironmentVariable("ORBIT_LIGHTING");
+    private MetalLighting metal;
+    private bool metalFailed;
 
     public PlatformLightingSurface(PlatformCanvas canvas, int width, int height)
     {
@@ -53,7 +56,7 @@ internal sealed class PlatformLightingSurface : IDisposable
         }
 
         context.Flush();
-        compositor.Apply(pixels, lighting);
+        Composite(lighting);
         using var image = context.ToImage();
         target.SaveState();
         try
@@ -69,6 +72,37 @@ internal sealed class PlatformLightingSurface : IDisposable
         }
     }
 
-    public void Dispose() => context.Dispose();
+    private void Composite(SceneLighting lighting)
+    {
+        if (!metalFailed && (mode is "metal" or "compare") && LightingCompositor.IsSolarScene(lighting))
+        {
+            try
+            {
+                if (metal == null)
+                {
+                    metal = new MetalLighting(pixels.Length);
+                    Console.WriteLine($"Orbit Metal active {Width}x{Height}");
+                    if (mode == "compare" && pixels.Length <= 4 * 1024 * 1024)
+                    {
+                        LightingComparison.Run(pixels, Width, lighting, compositor, metal);
+                    }
+                }
+                metal.Apply(pixels, Width, lighting);
+                return;
+            }
+            catch (Exception ex)
+            {
+                metalFailed = true;
+                Console.WriteLine($"Orbit Metal unavailable, using CPU: {ex.Message}");
+            }
+        }
+        compositor.Apply(pixels, lighting);
+    }
+
+    public void Dispose()
+    {
+        metal?.Dispose();
+        context.Dispose();
+    }
 }
 #endif
