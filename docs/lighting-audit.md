@@ -66,6 +66,10 @@ open games/Platformer/bin/Debug/net11.0-maccatalyst/maccatalyst-arm64/Platformer
 
 Both engine tests passed. The Catalyst build succeeded with 15 warnings about deprecated Xamarin settings, obsolete controls in styles and event handler nullability. The new app process remained alive for over 80 seconds. The interactive retest confirmed A/D movement, cherry animation and collection, and window zoom from 1024×768 to 2560×1410 and back. No other platform was run. Recheck graphics capabilities against MAUI 11 before implementing the proposed adapter.
 
-### Jump check and known sample issue
+### Jump check before the sample fix
 
-A temporary build of the same gameplay code logged rendered bounds during a Space press. The player reached Y 579.46 and returned to ground level at Y 779. The jumping flag remained true for several seconds after landing. FloorTile initializes its bounds at (0, 0, 64, 64) while drawing across the bottom of the view. PinkMan checks those bounds to end the jump. Both files are unchanged since the original baseline. The visible jump works, but the internal landing state needs a separate gameplay fix. No logging was added to the checkout.
+A temporary build of the same gameplay code logged rendered bounds during a Space press. The player reached Y 579.46 and returned to ground level at Y 779. The jumping flag remained true for several seconds after landing. FloorTile initializes its bounds at (0, 0, 64, 64) while drawing across the bottom of the view. PinkMan checks those bounds to end the jump. Both files are unchanged since the original baseline. The visible jump worked, but the internal landing state did not reset.
+
+### Landing fix and retest
+
+Platformer now tracks height above its flat floor and ends the jump at zero height. Floor bounds follow the rendered row. A new press is required for another jump. Run `dotnet test games/Platformer.Tests` for the three passing motion regression cases. Both engine tests also passed. The Catalyst build succeeded with 15 warnings. In an isolated diagnostic build, a tap, a hold and another jump after moving right each returned to Y 779 with the airborne flag cleared and exactly one idle sprite. No logging was added to the checkout.
