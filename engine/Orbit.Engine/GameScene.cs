@@ -5,6 +5,14 @@
 /// </summary>
 public abstract class GameScene : GameObjectContainer, IGameScene
 {
+#nullable enable
+    /// <summary>
+    /// Optional lighting settings. Null (the default) leaves the scene unlit.
+    /// Rendering support depends on the host.
+    /// </summary>
+    public SceneLighting? Lighting { get; set; }
+#nullable restore
+
     /// <inheritdoc />
     protected override void OnGameObjectAdded(GameObject gameObject)
     {
