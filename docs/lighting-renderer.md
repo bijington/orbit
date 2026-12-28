@@ -43,9 +43,9 @@ dotnet test games/Platformer.Tests
 dotnet build games/Platformer/Platformer.csproj -f net11.0-maccatalyst
 ```
 
-Platformer in this commit remains the unlit regression sample. An isolated local Platformer build exercised a 640×360 world with 0.1 ambient intensity, overlapping red and blue lights, green emission, white reference shapes and the existing sprites. The player changed color while moving, the host controls stayed unlit, and zooming from a 1024×768 window to 2560×1410 preserved alignment. An instrumented run changed the bitmap to 320×180, disabled lighting and re-enabled it.
+The [interactive Platformer demo](../games/Platformer/README.md) now includes an Off mode for unlit comparison. An isolated local Platformer build exercised a 640×360 world with 0.1 ambient intensity, overlapping red and blue lights, green emission, white reference shapes and the existing sprites. The player changed color while moving, the host controls stayed unlit, and zooming from a 1024×768 window to 2560×1410 preserved alignment. An instrumented run changed the bitmap to 320×180, disabled lighting and re-enabled it.
 
-On this Apple Silicon Mac two arm64 Release runs averaged 5.01 and 5.14 ms per draw and 24,760 managed bytes per draw on the drawing thread. The same optimized Debug probe took about 196 ms, including with UseInterpreter=false. Use Release for playtesting. The measurement covers the scene render, software pass and image submission for 60 draws after 10 warmup draws. It excludes game updates, display latency and native allocations. It is not a sustained frame rate guarantee. These timings apply only to Mac Catalyst. O3 will provide a reproducible interactive demo and O4 the integration report.
+On this Apple Silicon Mac two arm64 Release runs averaged 5.01 and 5.14 ms per draw and 24,760 managed bytes per draw on the drawing thread. The same optimized Debug probe took about 196 ms, including with UseInterpreter=false. Use Release for playtesting. The measurement covers the scene render, software pass and image submission for 60 draws after 10 warmup draws. It excludes game updates, display latency and native allocations. It is not a sustained frame rate guarantee. These timings apply only to Mac Catalyst. The O3 demo uses different light radii and artwork from the timing probe.
 
 
 ## Platform verification
@@ -68,3 +68,8 @@ dotnet build engine/Orbit.Engine/Orbit.Engine.csproj -f net11.0-windows10.0.1904
 ```
 
 For the pending device checks, load the example scene with an opaque white background, a moving sprite and an independent MAUI label. Verify Active after drawing, distinct red and blue channels using red and blue point lights, transparent edges, unchanged label color, alignment after resizing or rotation, and Inactive after disabling. Measure Release frame times on each device, especially Windows GPU readback. A successful library build alone does not verify native rendering.
+
+
+## O3 sample validation
+
+The Mac Catalyst arm64 Release demo was run with all four presets. Moving the player through pink and blue light changed its appearance. Moving a lamp moved its emissive area, the ambient slider updated the scene, and Off followed by Normal changed status from Unlit back to Active. The control bar stayed outside the light pass. The iOS simulator and Android arm64 demo builds compiled. The interactive demo has not been exercised on those targets or on Windows.

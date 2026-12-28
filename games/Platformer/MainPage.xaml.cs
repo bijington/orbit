@@ -9,6 +9,8 @@ namespace Platformer;
 
 public partial class MainPage : ContentPage
 {
+    private readonly LightingDemo demo;
+    private readonly IDispatcherTimer statusTimer;
     private Orbit.Input.GameController? gameController;
     private readonly Orbit.Input.GameControllerManager gameControllerManager;
     private readonly KeyboardManager keyboardManager;
@@ -36,6 +38,19 @@ public partial class MainPage : ContentPage
         _ = this.gameControllerManager.StartDiscovery();
 
         gameSceneManager.LoadScene<FirstScene>(GameView);
+        demo = ((FirstScene)GameView.Scene).Demo;
+        Ambient.ValueChanged += OnAmbientChanged;
+        SelectMode(Normal);
+        statusTimer = Dispatcher.CreateTimer();
+        statusTimer.Interval = TimeSpan.FromMilliseconds(250);
+        statusTimer.Tick += (_, _) => Status.Text = GameView.LightingStatus switch
+        {
+            LightingStatus.Active => "Active",
+            LightingStatus.Unavailable => "Fallback",
+            _ => "Unlit"
+        };
+        Loaded += (_, _) => statusTimer.Start();
+        Unloaded += (_, _) => statusTimer.Stop();
         gameSceneManager.Start();
         
         this.keyboardManager.KeyDown += KeyboardManagerOnKeyDown;
@@ -156,12 +171,36 @@ public partial class MainPage : ContentPage
         }
     }
 
-    void OnGameViewEndInteraction(object sender, TouchEventArgs e)
+    private void OnModeClicked(object? sender, EventArgs e) => SelectMode((Button)sender!);
+
+    private void SelectMode(Button selected)
     {
+        var mode = selected == Normal ? LightingMode.Normal :
+            selected == Neon ? LightingMode.Neon :
+            selected == Dim ? LightingMode.Dim : LightingMode.Off;
+        demo.SetMode(mode);
+        foreach (var button in new[] { Normal, Neon, Dim, Off })
+        {
+            button.BackgroundColor = Color.FromArgb(button == selected ? "#6753CB" : "#34324B");
+        }
+
+        Ambient.IsEnabled = demo.Lighting.Enabled;
+        Ambient.Value = demo.Lighting.Ambient.Intensity;
+        Amount.Text = demo.Lighting.Enabled ? Ambient.Value.ToString("P0") : "—";
     }
 
-    void OnGameViewStartInteraction(object sender, TouchEventArgs e)
+    private void OnAmbientChanged(object? sender, ValueChangedEventArgs e)
     {
+        demo.Lighting.Ambient.Intensity = (float)e.NewValue;
+        Amount.Text = e.NewValue.ToString("P0");
+    }
+
+    private void OnGameViewStartInteraction(object? sender, TouchEventArgs e)
+    {
+        if (e.Touches.Length > 0)
+        {
+            demo.MoveNearestLamp(e.Touches[0], new SizeF((float)GameView.Width, (float)GameView.Height));
+        }
     }
 
     private void OnJumpButtonPressed(object? sender, EventArgs e)

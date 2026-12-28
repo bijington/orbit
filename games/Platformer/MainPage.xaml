@@ -1,67 +1,61 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
-<ContentPage 
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:engine="clr-namespace:Orbit.Engine;assembly=Orbit.Engine"
     Shell.NavBarIsVisible="False"
+    BackgroundColor="#10101C"
     x:Class="Platformer.MainPage">
 
-    <Grid RowDefinitions="*,50">
-        <engine:GameSceneView
-            x:Name="GameView"
-            StartInteraction="OnGameViewStartInteraction"
-            EndInteraction="OnGameViewEndInteraction" />
-        
-        <HorizontalStackLayout 
-            HorizontalOptions="Start"
-            VerticalOptions="Start"
-            Grid.Row="1">
-            <Button 
-                Text="L" 
-                Width="40"
-                Height="40"
-                Pressed="OnLeftButtonPressed"
-                Released="OnLeftButtonReleased" />
-            
-            <Button 
-                Text="R" 
-                Width="40"
-                Height="40"
-                Pressed="OnRightButtonPressed" 
-                Released="OnRightButtonReleased" />
-        </HorizontalStackLayout>
-        
-        <HorizontalStackLayout 
-            HorizontalOptions="Center"
-            Grid.Row="1">
-            
-            <Label 
-                Text="Show debug" 
-                VerticalOptions="Center" />
-            <CheckBox 
-                CheckedChanged="OnShowDebugCheckedChanged"
-                VerticalOptions="Center" />
-            
-        </HorizontalStackLayout>
-        
-        <Button 
-            Text="J"
-            HorizontalOptions="End"
-            VerticalOptions="Start"
-            Width="40"
-            Height="40"
-            Pressed="OnJumpButtonPressed" 
-            Released="OnJumpButtonReleased"
-            Grid.Row="1" />
-        
-        <Button 
-            Text="Controllers"
-            HorizontalOptions="End"
-            VerticalOptions="Start"
-            Width="40"
-            Height="40"
-            Clicked="Button_OnClicked"
-            Grid.Row="1" />
-    </Grid>
+    <ContentPage.Resources>
+        <Style TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#34324B" />
+            <Setter Property="TextColor" Value="White" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="HeightRequest" Value="44" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="TextColor" Value="#E6E4FF" />
+            <Setter Property="VerticalOptions" Value="Center" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+    </ContentPage.Resources>
 
+    <Grid RowDefinitions="Auto,*,Auto">
+        <VerticalStackLayout Padding="12,8" Spacing="4" BackgroundColor="#1B1A2C">
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6" MaximumWidthRequest="560">
+                <Button x:Name="Normal" Text="Normal" Clicked="OnModeClicked" />
+                <Button x:Name="Neon" Grid.Column="1" Text="Neon" Clicked="OnModeClicked" />
+                <Button x:Name="Dim" Grid.Column="2" Text="Dim" Clicked="OnModeClicked" />
+                <Button x:Name="Off" Grid.Column="3" Text="Off" Clicked="OnModeClicked" />
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*,44,Auto" ColumnSpacing="8" MaximumWidthRequest="560">
+                <Label Text="Ambient" />
+                <Slider x:Name="Ambient" Grid.Column="1" MinimumTrackColor="#9D8BFF"
+                        ThumbColor="#D2C9FF" SemanticProperties.Description="Ambient intensity" />
+                <Label x:Name="Amount" Grid.Column="2" />
+                <Label x:Name="Status" Grid.Column="3" Text="Starting" />
+            </Grid>
+        </VerticalStackLayout>
+
+        <engine:GameSceneView x:Name="GameView" Grid.Row="1" StartInteraction="OnGameViewStartInteraction" />
+
+        <VerticalStackLayout Grid.Row="2" Padding="10,6" Spacing="6" BackgroundColor="#1B1A2C">
+            <Label HorizontalTextAlignment="Center" Text="Tap the scene to move the nearest lamp" FontSize="13" />
+            <Grid ColumnDefinitions="46,46,Auto,*,Auto,Auto" ColumnSpacing="5">
+                <Button Text="←" SemanticProperties.Description="Left"
+                        Pressed="OnLeftButtonPressed" Released="OnLeftButtonReleased" />
+                <Button Grid.Column="1" Text="→" SemanticProperties.Description="Right"
+                        Pressed="OnRightButtonPressed" Released="OnRightButtonReleased" />
+                <Button Grid.Column="2" Text="Jump" Pressed="OnJumpButtonPressed" Released="OnJumpButtonReleased" />
+                <HorizontalStackLayout Grid.Column="4" VerticalOptions="Center">
+                    <Label Text="Debug" FontSize="12" />
+                    <CheckBox CheckedChanged="OnShowDebugCheckedChanged" />
+                </HorizontalStackLayout>
+                <Button Grid.Column="5" Text="Pad" SemanticProperties.Description="Controllers" Clicked="Button_OnClicked" />
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
 </ContentPage>
