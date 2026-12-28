@@ -6,7 +6,6 @@ public class Asteroid : GameObject
 {
     private readonly IGameSceneManager gameSceneManager;
     private readonly IServiceProvider serviceProvider;
-    private readonly IVibration vibration;
     private readonly StatisticsManager statisticsManager;
     private readonly SettingsManager settingsManager;
     Microsoft.Maui.Graphics.IImage image;
@@ -17,7 +16,6 @@ public class Asteroid : GameObject
     public Asteroid(
         IGameSceneManager gameSceneManager,
         IServiceProvider serviceProvider,
-        IVibration vibration,
         StatisticsManager statisticsManager,
         SettingsManager settingsManager)
     {
@@ -25,7 +23,6 @@ public class Asteroid : GameObject
 
         this.gameSceneManager = gameSceneManager;
         this.serviceProvider = serviceProvider;
-        this.vibration = vibration;
         this.statisticsManager = statisticsManager;
         this.settingsManager = settingsManager;
     }
@@ -37,14 +34,61 @@ public class Asteroid : GameObject
         y = movement.OriginY;
     }
 
-    public override bool IsCollisionDetectionEnabled => true;
-
     public override void Update(double millisecondsSinceLastUpdate)
     {
         base.Update(millisecondsSinceLastUpdate);
 
+        // Bounds describe the last frame. Another asteroid may already have removed us.
+        var objects = CurrentScene.GameObjectsSnapshot;
+        if (!objects.Contains(this))
+        {
+            return;
+        }
+
+        foreach (var other in objects)
+        {
+            if (other == this || other is not (Ship or Planet or Pulse or Asteroid)
+                || !Intersects(Bounds, other.Bounds))
+            {
+                continue;
+            }
+
+            CurrentScene.Remove(this);
+            switch (other)
+            {
+                case Planet planet:
+                    statisticsManager.RegisterScore(-25);
+                    planet.OnHit(25);
+                    break;
+                case Pulse pulse:
+                    CurrentScene.Remove(pulse);
+                    statisticsManager.RegisterScore(25);
+                    break;
+                case Ship:
+                    gameSceneManager.GameOver();
+                    break;
+                case Asteroid asteroid:
+                    CurrentScene.Remove(asteroid);
+                    break;
+            }
+            return;
+        }
+
         x += movement.SpeedX;
         y += movement.SpeedY;
+    }
+
+    private static bool Intersects(RectF a, RectF b)
+    {
+        if (a.Width <= 0 || b.Width <= 0)
+        {
+            return false;
+        }
+
+        var dx = a.Center.X - b.Center.X;
+        var dy = a.Center.Y - b.Center.Y;
+        var radius = (a.Width + b.Width) / 2;
+        return dx * dx + dy * dy <= radius * radius;
     }
 
     public override void Render(ICanvas canvas, RectF dimensions)
@@ -75,53 +119,6 @@ public class Asteroid : GameObject
                 movement.DestinationX * dimensions.Width,
                 movement.DestinationY * dimensions.Height);
         }
-
-        var collision = gameSceneManager.FindCollision(this);
-
-        if (collision is Planet planet)
-        {
-            planet.OnHit(25);
-            CurrentScene.Remove(this);
-
-            this.vibration.Vibrate();
-
-            statisticsManager.RegisterScore(-25);
-        }
-
-        if (collision is Pulse pulse)
-        {
-            canvas.StrokeColor = Colors.Purple;
-            canvas.StrokeSize = 4;
-            canvas.DrawRectangle(this.Bounds);
-
-            CurrentScene.Remove(this);
-
-            canvas.StrokeColor = Colors.Yellow;
-            canvas.StrokeSize = 4;
-            canvas.DrawRectangle(pulse.Bounds);
-
-            CurrentScene.Remove(pulse);
-
-            statisticsManager.RegisterScore(25);
-        }
-
-        if (collision is Ship ship)
-        {
-            CurrentScene.Remove(this);
-
-            // TODO: Damage the ship;
-            gameSceneManager.GameOver();
-        }
-
-        // TODO: Allow collision with other asteroids.
-        if (collision is Asteroid otherAsteroid)
-        {
-            // TODO: Split in to smaller asteroids?
-            CurrentScene.Remove(otherAsteroid);
-            CurrentScene.Remove(this);
-        }
-
-        // TODO: remove when off screen.
     }
 
     public override void OnRemoved()

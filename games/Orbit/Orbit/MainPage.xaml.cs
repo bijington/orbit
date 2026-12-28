@@ -52,11 +52,10 @@ public partial class MainPage : ContentPage
 
             case GameState.Started:
                 this.deviceDisplay.KeepScreenOn = true;
-                this.statisticsManager.RegisterScore(-this.statisticsManager.Score);
 
                 await Task.WhenAll(
-                    Play.ScaleTo(0, 250, Easing.SinOut),
-                    TitleLabel.FadeTo(0, 500, Easing.SinOut));
+                    Play.ScaleToAsync(0, 250, Easing.SinOut),
+                    TitleLabel.FadeToAsync(0, 500, Easing.SinOut));
 
                 Pause.IsVisible = true;
                 PauseMenu.IsVisible = false;
@@ -118,6 +117,7 @@ public partial class MainPage : ContentPage
 
     void OnPlayButtonClicked(object sender, EventArgs e)
     {
+        statisticsManager.RegisterScore(-statisticsManager.Score);
         gameSceneManager.LoadScene<MainScene>(GameView);
 
         gameSceneManager.Start();

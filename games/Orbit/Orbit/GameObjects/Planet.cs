@@ -30,7 +30,6 @@ public class Planet : GameObject
         shadow.Planet = this;
     }
 
-    public override bool IsCollisionDetectionEnabled => true;
 
     public override void Render(ICanvas canvas, RectF dimensions)
     {
@@ -67,7 +66,10 @@ public class Planet : GameObject
     {
         HealthPoints = Math.Max(HealthPoints - damage, 0);
 
-        this.vibration.Vibrate();
+        if (vibration.IsSupported)
+        {
+            vibration.Vibrate();
+        }
 
         if (HealthPoints == 0)
         {
