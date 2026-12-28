@@ -1,4 +1,8 @@
-# O8 lighting performance
+# Lighting performance
+
+See [O10 multi-light Metal](#o10-multi-light-metal) for current shader coverage and measurements.
+
+## O8 single-sun baseline
 
 Orbit uses the optimized CPU path by default on every platform. The Metal experiment accelerates the lighting pass on Apple devices. MAUI and Core Graphics still draw and present the scene. Metal buys more room for a detailed world, with little change to the draw cadence on the test Mac.
 
@@ -36,12 +40,51 @@ app=games/Orbit/Orbit/bin/Release/net11.0-maccatalyst/maccatalyst-arm64/Orbit.ap
 ORBIT_FRAME_TIMING=1 ORBIT_LIGHTING=compare ORBIT_HIGH_DETAIL=1 "$app"
 ```
 
-Start a round. Use the measurements after pressing Play, since initial layout and the menu can also create surfaces. Confirm the log says Metal is active. Quit and rerun with the following settings to compare live play.
+Start a round. Use the measurements after pressing Play, since initial layout and the menu can also create surfaces. In comparison mode, confirm the log includes a scene Metal timing and no fallback message. Initialization alone does not establish which path rendered the frame. Quit and rerun with the following settings to compare live play.
 
 - Omit `ORBIT_HIGH_DETAIL` for the default world budget of 307,200 pixels. Setting it to `1` raises the target to 786,432 pixels, limited by view size and rounded up to whole dimensions.
 - Omit `ORBIT_LIGHTING` for CPU. Set it to `metal` for Metal without benchmarking or `compare` for the timed replay followed by Metal. Replay blocks the first draw of each eligible surface and runs only up to 1,048,576 pixels. Avoid comparison mode during normal play.
 - Set `ORBIT_FRAME_TIMING=1` for draw intervals.
 
-Both optimizations target one shadow-casting directional light, one enabled spherical disk, ambient light and no point lights or emissive regions. Other configurations retain the general CPU compositor. The optimized CPU maps opaque fully lit and shaded pixels through two per-frame color tables. Intermediate illumination and translucent pixels retain linear compositing. Metal is opt-in on Mac Catalyst and iOS. If setup or execution fails the surface logs the error and uses the CPU. Android and Windows use the shared CPU code.
+At O8 both optimizations targeted one shadow-casting directional light, one enabled spherical disk, ambient light and no point lights or emissive regions. The CPU uses its general compositor for other configurations. The optimized CPU maps opaque fully lit and shaded pixels through two per-frame color tables. Intermediate illumination and translucent pixels retain linear compositing. Metal is opt-in on Mac Catalyst and iOS. If setup or execution fails the surface logs the error and uses the CPU. Android and Windows use the shared CPU code.
 
-Measurements apply to this Mac and scene. Validate on target devices before changing defaults. A scene with multiple lamps needs its own benchmark.
+Measurements apply to this Mac and scene. Validate on target devices before changing defaults.
+
+## O10 multi-light Metal
+
+Use the existing SceneLighting API. CPU remains the default. On Mac Catalyst or iOS set the process environment variable `ORBIT_LIGHTING=metal` before launching to opt into GPU lighting. Android and Windows retain the CPU compositor. Metal handles ambient RGB, multiple directional and point lights, linear and quadratic falloff, overlapping emissive rectangles, and multiple circular occluders. The CPU still draws the world on Apple platforms. The compute pass preserves premultiplied alpha.
+
+Each directional light takes the lowest transmission across enabled disks, including spherical shading. Point lights check the segment between each pixel and the lamp and ignore disks containing either endpoint. Shadow switches are per light. Emission and ambient survive shadows. The geometry supports hard circular shadows only.
+
+### Using Platformer to compare two lamps
+
+Run from the checkout on Apple silicon with Platformer closed.
+
+```sh
+dotnet build games/Platformer/Platformer.csproj -c Release -f net11.0-maccatalyst -r maccatalyst-arm64
+app=games/Platformer/bin/Release/net11.0-maccatalyst/maccatalyst-arm64/Platformer.app/Contents/MacOS/Platformer
+ORBIT_LIGHTING=compare "$app"
+```
+
+Select Neon and tap the scene to move a lamp. The bulb should follow the pool of light. Off bypasses the effect. Selecting Dim after Off creates a fresh lighting surface and triggers another comparison. Use `metal` instead of `compare` during normal play. The on-screen Active indicator covers either backend.
+
+The diagnostic replays the live frame using the O8 method above. It also uses a separate 97 × 67 premultiplied image with an alpha ramp and partial thread groups. The mixed test combines two suns, two lamps, two overlapping disks and two overlapping emissive regions. The moved test reuses the buffers after moving a lamp into a disk, disabling the other disk and removing both suns and emissive regions. These tests leave the visible game unchanged. Read `errors` as the number of RGB channel deviations over one level or alpha deviations of any size.
+
+### Mac Catalyst ARM64 Release results
+
+Median and 95th percentile in milliseconds across 40 replays per path. The CPU column uses the optimized single-sun path when eligible. The measurements include both Metal buffer copies and the synchronous wait. These are lighting-pass measurements only.
+
+| Frame | CPU median / p95 | Metal median / p95 |
+| --- | ---: | ---: |
+| Platformer Normal, 640 × 360 | 5.706 / 5.864 | 0.605 / 0.917 |
+| Mixed fixture, 97 × 67 | 0.853 / 0.888 | 0.250 / 0.311 |
+| Moved fixture, 97 × 67 | 0.502 / 0.509 | 0.235 / 0.283 |
+| Orbit menu, 654 × 471 | 1.637 / 1.687 | 0.777 / 0.860 |
+
+All four comparisons preserved alpha and stayed within one RGB level of the general CPU reference. The Platformer median was about 9.4 times faster on Metal. These figures describe individual scenes on one Mac. Single-precision GPU geometry can differ near tangencies and at very large coordinates.
+
+### Limits and fallback
+
+The reusable 16 KiB parameter buffer contains 1,024 four-float records. Three hold the header. Each enabled disk consumes one record and each enabled directional light, point light or emissive region consumes two. Disabled entries consume no records. Capacity is a storage limit, not a performance target. Shadow cost grows with both light and disk counts.
+
+The complete frame goes to the CPU if packing exceeds capacity, if a disk or lamp has either center coordinate outside ±100,000,000 or a radius outside 10⁻⁸ to 10⁸, or if a contributing intensity exceeds 10³⁰. The surface can use Metal again on the next eligible draw. A Metal initialization or execution exception instead switches that surface to the CPU for its remaining lifetime. The CPU source bitmap remains intact until the command completes.

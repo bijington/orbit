@@ -74,21 +74,23 @@ internal sealed class PlatformLightingSurface : IDisposable
 
     private void Composite(SceneLighting lighting)
     {
-        if (!metalFailed && (mode is "metal" or "compare") && LightingCompositor.IsSolarScene(lighting))
+        if (!metalFailed && (mode is "metal" or "compare"))
         {
             try
             {
                 if (metal == null)
                 {
                     metal = new MetalLighting(pixels.Length);
-                    Console.WriteLine($"Orbit Metal active {Width}x{Height}");
+                    Console.WriteLine($"Orbit Metal initialized {Width}x{Height}");
                     if (mode == "compare" && pixels.Length <= 4 * 1024 * 1024)
                     {
                         LightingComparison.Run(pixels, Width, lighting, compositor, metal);
                     }
                 }
-                metal.Apply(pixels, Width, lighting);
-                return;
+                if (metal.TryApply(pixels, Width, lighting))
+                {
+                    return;
+                }
             }
             catch (Exception ex)
             {

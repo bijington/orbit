@@ -2,6 +2,8 @@
 
 The [O2 renderer](lighting-renderer.md) applies this model in GameSceneView on Mac Catalyst, iOS, Android and Windows. See the renderer notes for platform validation status. Direct calls to Render draw the unlit world.
 
+On Mac Catalyst and iOS the [optional Metal lighting pass](lighting-performance.md#o10-multi-light-metal) supports this same model. CPU lighting remains the default on every platform.
+
 ## Using the model
 
 ```csharp

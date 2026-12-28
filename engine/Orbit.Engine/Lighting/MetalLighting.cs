@@ -4,7 +4,7 @@ using Metal;
 
 namespace Orbit.Engine;
 
-// Experimental compute path for a single sun and disk. Core Graphics still draws
+// Opt-in compute pass for the scene lighting model. Core Graphics still draws
 // and presents the world. The CPU bitmap stays intact until the command succeeds.
 internal sealed class MetalLighting : IDisposable
 {
@@ -12,7 +12,7 @@ internal sealed class MetalLighting : IDisposable
     private readonly IMTLComputePipelineState pipeline;
     private readonly IMTLBuffer rgba;
     private readonly IMTLBuffer parameters;
-    private readonly float[] values = new float[16];
+    private readonly MetalLightingParameters inputs = new();
 
     public MetalLighting(int length)
     {
@@ -29,7 +29,7 @@ internal sealed class MetalLighting : IDisposable
             queue = device.CreateCommandQueue() ?? throw new InvalidOperationException("No Metal queue");
             rgba = device.CreateBuffer((nuint)length, MTLResourceOptions.StorageModeShared)
                 ?? throw new InvalidOperationException("No Metal pixel buffer");
-            parameters = device.CreateBuffer(64, MTLResourceOptions.StorageModeShared)
+            parameters = device.CreateBuffer(MetalLightingParameters.Capacity * sizeof(float), MTLResourceOptions.StorageModeShared)
                 ?? throw new InvalidOperationException("No Metal parameter buffer");
         }
         catch
@@ -39,21 +39,16 @@ internal sealed class MetalLighting : IDisposable
         }
     }
 
-    public void Apply(byte[] pixels, int width, SceneLighting scene)
+    public bool TryApply(byte[] pixels, int width, SceneLighting scene)
     {
-        var sun = scene.DirectionalLights[0];
-        var disk = scene.Occluders[0];
-        scene.Ambient.Contribution.CopyTo(values, 0);
-        sun.Contribution.CopyTo(values, 4);
-        values[8] = disk.Center.X;
-        values[9] = disk.Center.Y;
-        values[10] = disk.Radius;
-        values[11] = width;
-        values[12] = sun.Direction.X;
-        values[13] = sun.Direction.Y;
         int height = pixels.Length / 4 / width;
-        values[14] = height;
-        Marshal.Copy(values, 0, parameters.Contents, values.Length);
+        int count = inputs.Pack(scene, width, height);
+        if (count == 0)
+        {
+            return false;
+        }
+
+        Marshal.Copy(inputs.Values, 0, parameters.Contents, count);
         Marshal.Copy(pixels, 0, rgba.Contents, pixels.Length);
 
         using var command = queue.CommandBuffer();
@@ -71,6 +66,7 @@ internal sealed class MetalLighting : IDisposable
             throw new InvalidOperationException(command.Error?.LocalizedDescription);
         }
         Marshal.Copy(rgba.Contents, pixels, 0, pixels.Length);
+        return true;
     }
 
     public void Dispose()
@@ -85,28 +81,77 @@ internal sealed class MetalLighting : IDisposable
     private const string Source = "#include <metal_stdlib>\n" + """
         using namespace metal;
 
+        float cross2(float2 a, float2 b) {
+            return a.x * b.y - a.y * b.x;
+        }
+
+        float transmission(float2 pos, float2 ray, bool shadows, constant float4* disks, uint count) {
+            float result = 1.0f;
+            for (uint i = 0; i < count; ++i) {
+                float4 disk = disks[i];
+                float2 delta = pos - disk.xy;
+                float along = dot(delta, ray);
+                if (dot(delta, delta) <= disk.z * disk.z) {
+                    if (disk.w != 0) result = min(result, saturate(-along / disk.z));
+                } else if (shadows && along > 0 && abs(cross2(delta, ray)) < disk.z) {
+                    return 0.0f;
+                }
+            }
+            return result;
+        }
+
+        bool blocked(float2 pos, float2 source, constant float4* disks, uint count) {
+            float2 segment = source - pos;
+            float length2 = dot(segment, segment);
+            for (uint i = 0; i < count; ++i) {
+                float4 disk = disks[i];
+                float2 delta = disk.xy - pos;
+                float2 fromSource = disk.xy - source;
+                float r2 = disk.z * disk.z;
+                if (dot(delta, delta) <= r2 || dot(fromSource, fromSource) <= r2) continue;
+                float along = dot(delta, segment);
+                float across = cross2(delta, segment);
+                if (along > 0 && along < length2 && across * across < r2 * length2) return true;
+            }
+            return false;
+        }
+
         kernel void illuminate(device uchar4* pixels [[buffer(0)]],
                                constant float4* p [[buffer(1)]],
                                uint2 id [[thread_position_in_grid]]) {
-            uint width = uint(p[2].w);
-            if (id.x >= width || id.y >= uint(p[3].z)) return;
+            uint width = uint(p[0].w);
+            if (id.x >= width || id.y >= uint(p[2].x)) return;
             uint index = id.y * width + id.x;
             uchar4 rgba = pixels[index];
             if (rgba.a == 0) return;
 
-            float2 delta = float2(id) + 0.5f - p[2].xy;
-            float radius = p[2].z;
-            float2 direction = p[3].xy;
-            float along = dot(delta, direction);
-            float across = dot(delta, float2(direction.y, -direction.x));
-            float transmission = dot(delta, delta) <= radius * radius
-                ? saturate(-along / radius)
-                : (along > 0 && abs(across) < radius ? 0.0f : 1.0f);
+            float2 pos = float2(id) + 0.5f;
+            float3 light = p[0].rgb;
+            float3 glow = 0;
+            uint4 counts = uint4(p[1]);
+            constant float4* disks = p + 3;
+            uint offset = 3 + counts.x;
+            for (uint i = 0; i < counts.y; ++i, offset += 2) {
+                float4 color = p[offset + 1];
+                light += color.rgb * transmission(pos, p[offset].xy, color.w != 0, disks, counts.x);
+            }
+            for (uint i = 0; i < counts.z; ++i, offset += 2) {
+                float4 lamp = p[offset];
+                float4 color = p[offset + 1];
+                float t = 1.0f - distance(lamp.xy, pos) / lamp.z;
+                if (t <= 0) continue;
+                if (color.w != 0 && blocked(pos, lamp.xy, disks, counts.x)) continue;
+                light += color.rgb * (lamp.w != 0 ? t * t : t);
+            }
+            for (uint i = 0; i < counts.w; ++i, offset += 2) {
+                float4 bounds = p[offset];
+                if (all(pos >= bounds.xy) && all(pos < bounds.zw)) glow += p[offset + 1].rgb;
+            }
 
             float3 rgb = float3(rgba.rgb) / float(rgba.a);
             float3 linear = select(pow((rgb + 0.055f) / 1.055f, 2.4f),
                                    rgb / 12.92f, rgb <= 0.04045f);
-            linear = saturate(linear * (p[0].rgb + p[1].rgb * transmission));
+            linear = saturate(linear * light + glow);
             float3 encoded = select(1.055f * pow(linear, 1.0f / 2.4f) - 0.055f,
                                     linear * 12.92f, linear <= 0.0031308f);
             pixels[index] = uchar4(uchar3(encoded * float(rgba.a) + 0.5f), rgba.a);
