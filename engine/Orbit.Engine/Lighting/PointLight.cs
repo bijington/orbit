@@ -60,6 +60,9 @@ public sealed class PointLight : LightSource
         }
     }
 
+    /// <summary>Whether circular blockers cast shadows from this light.</summary>
+    public bool CastsShadows { get; set; } = true;
+
     internal float Attenuation(PointF point)
     {
         // Widen before subtracting so even opposite finite float extremes are safe.

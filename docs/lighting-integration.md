@@ -2,6 +2,8 @@
 
 **Ready for local Mac Catalyst integration.** The tested engine and Platformer sample are at `392af6ddee41024d6212335f6787d03a15f7347c` on `feature/o3-lighting-demo`. The O4 branch adds documentation and captures only. Use the same checkout for the game. No package release is required.
 
+For [directional light and circular shadows](lighting-model.md#directional-light-and-shadows-o6), use `feature/o6-directional-shadows` or a descendant. The O3 revision above predates those APIs.
+
 ## Connect the game
 
 1. Confirm the first room works unlit, record its existing engine reference and check the host targets .NET 11 MAUI. The Mac target is `net11.0-maccatalyst` with minimum Catalyst 17. If the game's targets differ, resolve that with the owner before retargeting.

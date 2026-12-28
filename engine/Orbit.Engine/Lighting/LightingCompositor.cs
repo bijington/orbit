@@ -20,12 +20,39 @@ internal sealed class LightingCompositor(int width, bool bgra = false)
             return;
         }
 
+        var uniform = lighting.Ambient.Contribution;
+        if (lighting.Occluders.Count == 0)
+        {
+            for (int i = 0; i < lighting.DirectionalLights.Count; i++)
+            {
+                uniform += lighting.DirectionalLights[i].Contribution;
+            }
+        }
+
         int stride = width * 4;
         for (int offset = 0; offset < pixels.Length; offset += stride)
         {
             float y = offset / stride + 0.5f;
-            Array.Fill(illumination, lighting.Ambient.Contribution);
+            Array.Fill(illumination, uniform);
             Array.Clear(emission);
+
+            if (lighting.Occluders.Count != 0)
+            {
+                for (int i = 0; i < lighting.DirectionalLights.Count; i++)
+                {
+                    var light = lighting.DirectionalLights[i];
+                    if (!light.Enabled)
+                    {
+                        continue;
+                    }
+
+                    var color = light.Contribution;
+                    for (int x = 0; x < width; x++)
+                    {
+                        illumination[x] += color * lighting.Transmission(light, new PointF(x + 0.5f, y));
+                    }
+                }
+            }
 
             for (int i = 0; i < lighting.PointLights.Count; i++)
             {
@@ -40,7 +67,7 @@ internal sealed class LightingCompositor(int width, bool bgra = false)
                 int end = Edge((double)light.Position.X + light.Radius);
                 for (int x = start; x < end; x++)
                 {
-                    illumination[x] += color * light.Attenuation(new PointF(x + 0.5f, y));
+                    illumination[x] += color * lighting.Attenuation(light, new PointF(x + 0.5f, y));
                 }
             }
 

@@ -32,6 +32,12 @@ public sealed class SceneLighting
     /// <summary>Uniform illumination. Defaults to white at unit intensity.</summary>
     public LightSource Ambient { get; } = new();
 
+    /// <summary>Parallel light sources in world space.</summary>
+    public IList<DirectionalLight> DirectionalLights { get; } = new Sources<DirectionalLight>();
+
+    /// <summary>World-space disks blocking direct light.</summary>
+    public IList<CircleOccluder> Occluders { get; } = new Sources<CircleOccluder>();
+
     /// <summary>Point lights in world space. Initially empty.</summary>
     public IList<PointLight> PointLights { get; } = new Sources<PointLight>();
 
@@ -52,12 +58,18 @@ public sealed class SceneLighting
         }
 
         var illumination = Ambient.Contribution;
+        for (int i = 0; i < DirectionalLights.Count; i++)
+        {
+            var light = DirectionalLights[i];
+            illumination += light.Contribution * Transmission(light, position);
+        }
+
         for (int i = 0; i < PointLights.Count; i++)
         {
             var light = PointLights[i];
             if (light.Enabled)
             {
-                illumination += light.Contribution * light.Attenuation(position);
+                illumination += light.Contribution * Attenuation(light, position);
             }
         }
 
@@ -78,6 +90,41 @@ public sealed class SceneLighting
         return (Vector3.Min(illumination, maximum), Vector3.Min(emission, maximum));
     }
 
+    internal float Transmission(DirectionalLight light, PointF position)
+    {
+        float result = 1;
+        for (int i = 0; i < Occluders.Count; i++)
+        {
+            var disk = Occluders[i];
+            if (disk.Enabled)
+            {
+                result = Math.Min(result, disk.Transmission(position, light));
+                if (result == 0)
+                {
+                    break;
+                }
+            }
+        }
+        return result;
+    }
+
+    internal float Attenuation(PointLight light, PointF position)
+    {
+        float factor = light.Attenuation(position);
+        if (factor > 0 && light.CastsShadows)
+        {
+            for (int i = 0; i < Occluders.Count; i++)
+            {
+                var disk = Occluders[i];
+                if (disk.Enabled && disk.Blocks(position, light.Position))
+                {
+                    return 0;
+                }
+            }
+        }
+        return factor;
+    }
+
     internal static void ValidatePosition(PointF position)
     {
         if (!float.IsFinite(position.X) || !float.IsFinite(position.Y))
@@ -86,7 +133,7 @@ public sealed class SceneLighting
         }
     }
 
-    private sealed class Sources<T> : Collection<T> where T : LightSource
+    private sealed class Sources<T> : Collection<T> where T : class
     {
         protected override void InsertItem(int index, T item) =>
             base.InsertItem(index, item ?? throw new ArgumentNullException(nameof(item)));
