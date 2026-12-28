@@ -3,9 +3,11 @@ using System.Numerics;
 namespace Orbit.Engine;
 
 // One row of scratch storage, independent of frame height. Input is tightly packed
-// premultiplied sRGB RGBA, with the top left sample centered at (0.5, 0.5).
-internal sealed class LightingCompositor(int width)
+// premultiplied sRGB RGBA or BGRA, with the top left sample centered at (0.5, 0.5).
+internal sealed class LightingCompositor(int width, bool bgra = false)
 {
+    private readonly int red = bgra ? 2 : 0;
+    private readonly int blue = bgra ? 0 : 2;
     private readonly Vector3[] illumination = new Vector3[width];
     private readonly Vector3[] emission = new Vector3[width];
     private static readonly float[] Decode = CreateDecodeTable();
@@ -70,9 +72,9 @@ internal sealed class LightingCompositor(int width)
 
                 var light = illumination[x];
                 var glow = emission[x];
-                pixels[p] = Channel(pixels[p], alpha, light.X, glow.X);
+                pixels[p + red] = Channel(pixels[p + red], alpha, light.X, glow.X);
                 pixels[p + 1] = Channel(pixels[p + 1], alpha, light.Y, glow.Y);
-                pixels[p + 2] = Channel(pixels[p + 2], alpha, light.Z, glow.Z);
+                pixels[p + blue] = Channel(pixels[p + blue], alpha, light.Z, glow.Z);
             }
         }
     }

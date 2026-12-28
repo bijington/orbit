@@ -37,6 +37,22 @@ public class LightingCompositorTests
     }
 
     [Test]
+    public void WindowsBgraMatchesRgbaIncludingAlphaAndEmission()
+    {
+        var lighting = new SceneLighting();
+        lighting.Ambient.Intensity = 0.25f;
+        lighting.PointLights.Add(new PointLight(new PointF(0.5f, 0.5f), 1) { Color = Colors.Red });
+        lighting.EmissiveRegions.Add(new EmissiveRegion(new RectF(1, 0, 1, 1)) { Color = Colors.Blue });
+        byte[] rgba = [200, 100, 20, 255, 90, 60, 10, 128];
+        byte[] bgra = [20, 100, 200, 255, 10, 60, 90, 128];
+        new LightingCompositor(2).Apply(rgba, lighting);
+        new LightingCompositor(2, bgra: true).Apply(bgra, lighting);
+        Assert.That(bgra, Is.EqualTo(new byte[] { rgba[2], rgba[1], rgba[0], 255, 128, rgba[5], rgba[4], 128 }));
+        Assert.That(bgra[2], Is.GreaterThan(200));
+        Assert.That(bgra[0], Is.LessThan(20));
+    }
+
+    [Test]
     public void OverlapMultipliesWorldAndEmissionSurvivesBlack()
     {
         var lighting = new SceneLighting();

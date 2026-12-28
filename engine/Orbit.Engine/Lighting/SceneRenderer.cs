@@ -1,9 +1,13 @@
+#if MACCATALYST || IOS || ANDROID || WINDOWS
+using Microsoft.Maui.Graphics.Platform;
+#endif
+
 namespace Orbit.Engine;
 
 internal sealed class SceneRenderer(GameSceneView view, IGameScene scene) : IDrawable, IDisposable
 {
-#if MACCATALYST
-    private CatalystLightingSurface surface;
+#if MACCATALYST || IOS || ANDROID || WINDOWS
+    private PlatformLightingSurface surface;
 #endif
     public LightingStatus Status { get; private set; }
 
@@ -28,16 +32,17 @@ internal sealed class SceneRenderer(GameSceneView view, IGameScene scene) : IDra
 
         var viewport = LightingViewport.Fit(new SizeF((float)view.Width, (float)view.Height), lighting.LogicalSize);
         var destination = viewport.Destination;
-#if MACCATALYST
+#if MACCATALYST || IOS || ANDROID || WINDOWS
         // Bound the backing bitmap to 32 MiB and limit row scratch storage.
-        if (lighting.Enabled && canvas is Microsoft.Maui.Graphics.Platform.PlatformCanvas { Context: { } target }
+        if (lighting.Enabled && canvas is PlatformCanvas target
             && viewport.Width <= 16384 && viewport.Height <= 16384
-            && viewport.Width * viewport.Height <= 8 * 1024 * 1024)
+            && viewport.Width * viewport.Height <= 8 * 1024 * 1024
+            && PlatformLightingSurface.Supports(target, viewport))
         {
-            if (surface == null || surface.Width != viewport.Width || surface.Height != viewport.Height)
+            if (surface == null || !surface.Matches(target, viewport))
             {
                 Dispose();
-                surface = new CatalystLightingSurface(viewport.Width, viewport.Height);
+                surface = new PlatformLightingSurface(target, viewport.Width, viewport.Height);
             }
 
             surface.Draw(world, lighting, target, destination);
@@ -69,7 +74,7 @@ internal sealed class SceneRenderer(GameSceneView view, IGameScene scene) : IDra
 
     public void Dispose()
     {
-#if MACCATALYST
+#if MACCATALYST || IOS || ANDROID || WINDOWS
         surface?.Dispose();
         surface = null;
 #endif

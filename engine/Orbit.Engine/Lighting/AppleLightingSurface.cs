@@ -1,17 +1,17 @@
-#if MACCATALYST
+#if MACCATALYST || IOS
 using CoreGraphics;
 using Microsoft.Maui.Graphics.Platform;
 using UIKit;
 
 namespace Orbit.Engine;
 
-internal sealed class CatalystLightingSurface : IDisposable
+internal sealed class PlatformLightingSurface : IDisposable
 {
     private readonly CGBitmapContext context;
     private readonly byte[] pixels;
     private readonly LightingCompositor compositor;
 
-    public CatalystLightingSurface(int width, int height)
+    public PlatformLightingSurface(PlatformCanvas canvas, int width, int height)
     {
         Width = width;
         Height = height;
@@ -28,8 +28,15 @@ internal sealed class CatalystLightingSurface : IDisposable
     public int Width { get; }
     public int Height { get; }
 
-    public void Draw(GameScene scene, SceneLighting lighting, CGContext target, RectF destination)
+    public static bool Supports(PlatformCanvas canvas, LightingViewport size) =>
+        canvas.Context != null;
+
+    public bool Matches(PlatformCanvas canvas, LightingViewport size) =>
+        Width == size.Width && Height == size.Height;
+
+    public void Draw(GameScene scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
     {
+        var target = canvas.Context;
         context.SaveState();
         UIGraphics.PushContext(context);
         try
