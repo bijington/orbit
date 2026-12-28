@@ -64,4 +64,8 @@ dotnet build games/Platformer/Platformer.csproj -f net11.0-maccatalyst
 open games/Platformer/bin/Debug/net11.0-maccatalyst/maccatalyst-arm64/Platformer.app
 ```
 
-Both engine tests passed. The Catalyst build succeeded with 15 warnings about deprecated Xamarin settings, obsolete controls in styles and event handler nullability. The new app process remained alive for over 80 seconds. The Mac was locked during the interactive check, so movement, jumping, animation and resizing remain unverified. No other platform was run. Recheck graphics capabilities against MAUI 11 before implementing the proposed adapter.
+Both engine tests passed. The Catalyst build succeeded with 15 warnings about deprecated Xamarin settings, obsolete controls in styles and event handler nullability. The new app process remained alive for over 80 seconds. The interactive retest confirmed A/D movement, cherry animation and collection, and window zoom from 1024×768 to 2560×1410 and back. No other platform was run. Recheck graphics capabilities against MAUI 11 before implementing the proposed adapter.
+
+### Jump check and known sample issue
+
+A temporary build of the same gameplay code logged rendered bounds during a Space press. The player reached Y 579.46 and returned to ground level at Y 779. The jumping flag remained true for several seconds after landing. FloorTile initializes its bounds at (0, 0, 64, 64) while drawing across the bottom of the view. PinkMan checks those bounds to end the jump. Both files are unchanged since the original baseline. The visible jump works, but the internal landing state needs a separate gameplay fix. No logging was added to the checkout.
