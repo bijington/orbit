@@ -1,0 +1,41 @@
+# O11 lighting backends
+
+Scenes keep the [same lighting model](lighting-model.md). A game can change how the lighting pass runs without changing lights, assets, game logic or the HUD. The platform surface draws the world, the lighting backend transforms its pixels, then the surface presents the result. The CPU compositor remains the default and the reference for correctness.
+
+## Selecting a backend
+
+Set `ORBIT_LIGHTING` in the host process before the first lit draw. Use `gpu` for the platform choice or leave it unset for CPU. A custom view factory takes precedence.
+
+| Target | GPU choice | Requirements |
+| --- | --- | --- |
+| Mac Catalyst and iOS | Metal via `gpu` or `metal` | A Metal device. Use `compare` for the [synchronous diagnostic](lighting-performance.md#o10-multi-light-metal). |
+| Android | OpenGL ES via `gpu` or `gles` | System EGL and OpenGL ES 3.0 with an RGBA8 pbuffer. |
+| Windows | OpenGL ES via `gpu` or `gles` | Supply a matching ANGLE pair, `libEGL.dll` and `libGLESv2.dll`, for the app architecture beside the app's engine assembly. Include any dependencies and license notices for the selected ANGLE distribution. Orbit does not bundle these binaries. |
+
+Each GPU pass uses the same [light records and capacity limits](lighting-performance.md#limits-and-fallback). An unsupported frame uses CPU lighting and the next frame can retry. If a library is missing, shader compilation fails, or a backend throws, the pipeline logs the failure and uses CPU lighting for the rest of the surface lifetime. The view's Active status means that lighting was applied, including CPU fallback.
+
+The ES implementation owns an unshared context and offscreen pbuffer. It restores the previous EGL binding after each pass and leaves the host's display initialized. Both GPU paths return pixels to the platform surface synchronously. Texture transfers, readback and the extra output buffer can outweigh the shader savings. Benchmark the complete frame on each target before changing defaults.
+
+## Adding SkiaSharp later
+
+Keep SkiaSharp and its native assets in a separate adapter package. Implement the public `Orbit.Engine.ILightingBackend` interface there and supply an instance per surface. The following registration assumes the future adapter exposes a constructor taking `LightingSurfaceInfo`.
+
+```csharp
+gameView.LightingBackendFactory = info => new SkiaLightingBackend(info);
+```
+
+- The factory receives logical width, height and pixel format. Create reusable resources for those dimensions. Map Rgba8888 or Bgra8888 to the matching Skia color type with premultiplied alpha, sRGB and a row stride of width times four.
+- Implement `bool TryApply(ReadOnlySpan<byte> source, Span<byte> destination, SceneLighting lighting)`. The buffers have separate storage and start at the top left. Do not retain pointers, spans or scene references after the synchronous call. A Skia effect must finish writing or reading back the entire destination before returning true.
+- Treat lighting as read-only. Match the documented linear color math, world pixel centers and shadow rules. Preserve alpha and avoid double sRGB conversion. Use `SceneLighting.Sample` as a reference for individual positions.
+- Return false if a frame cannot be rendered. Partial output is discarded. Returning null from the factory explicitly selects CPU for that surface. Assigning null to the factory property restores environment selection.
+- Dispose adapter-owned surfaces, shaders and context resources in `Dispose`. The view releases the backend on replacement, resize that changes the backing surface, scene change or unload.
+
+This extension point supports a SkiaSharp lighting pass. The world and presentation still use the platform canvas. A fully GPU-resident Skia renderer would also need a surface integration to share textures and avoid CPU readback. SkiaSharp is neither installed nor required by this change.
+
+## Verification
+
+Run `dotnet test engine/Orbit.Engine.Tests -c Release` to exercise backend lifetime, format selection, failure recovery and packing. Set `ORBIT_TEST_GLES=1` with trusted EGL and GLES libraries available to the test host to run the two native shader tests. These tests call the ES backend directly, so CPU fallback cannot hide a shader failure.
+
+The macOS ARM64 test run used local ANGLE libraries. Both RGBA and BGRA tests compared a 97 × 67 alpha ramp against CPU lighting with overlapping disks, directional and point lights, emissive rectangles, and a second frame with moved and disabled sources. The tests require exact alpha and at most one level of RGB deviation per channel.
+
+The Android app and iOS simulator builds check compilation. The Windows engine cross-build skips PRI generation. Android device rendering, packaged Windows ANGLE loading, Windows presentation and physical iOS playback still need native checks. On each host, try the two Platformer lamps, move one, toggle lighting, resize or rotate, and check for fallback logs and color or orientation differences.

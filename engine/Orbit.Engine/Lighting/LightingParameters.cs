@@ -3,12 +3,12 @@ namespace Orbit.Engine;
 // Packed float4 records shared with the compute kernel. Header: ambient + width,
 // counts (disks, suns, lamps, rectangles), height + padding. Each disk takes one
 // record. Each source takes a geometry record followed by linear RGB + flags.
-internal sealed class MetalLightingParameters
+internal sealed class LightingParameters
 {
     internal const int Capacity = 4096;
     internal readonly float[] Values = new float[Capacity];
 
-    // Keep squared cross products and accumulated light within Metal float range.
+    // Keep squared cross products and accumulated light within shader float range.
     private static bool SafeDisk(PointF center, float radius) =>
         Math.Abs(center.X) <= 1e8f && Math.Abs(center.Y) <= 1e8f && radius is >= 1e-8f and <= 1e8f;
 

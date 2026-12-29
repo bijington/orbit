@@ -6,16 +6,22 @@ namespace Orbit.Engine;
 
 // Opt-in compute pass for the scene lighting model. Core Graphics still draws
 // and presents the world. The CPU bitmap stays intact until the command succeeds.
-internal sealed class MetalLighting : IDisposable
+internal sealed class MetalLighting : ILightingBackend
 {
     private readonly IMTLCommandQueue queue;
     private readonly IMTLComputePipelineState pipeline;
     private readonly IMTLBuffer rgba;
     private readonly IMTLBuffer parameters;
-    private readonly MetalLightingParameters inputs = new();
+    private readonly LightingParameters inputs = new();
 
-    public MetalLighting(int length)
+    private readonly int width;
+    private bool compare;
+
+    public MetalLighting(LightingSurfaceInfo info, bool compare)
     {
+        width = info.Width;
+        int length = width * info.Height * 4;
+        this.compare = compare && length <= 4 * 1024 * 1024;
         try
         {
             var device = MTLDevice.SystemDefault ?? throw new NotSupportedException("Metal unavailable");
@@ -29,7 +35,7 @@ internal sealed class MetalLighting : IDisposable
             queue = device.CreateCommandQueue() ?? throw new InvalidOperationException("No Metal queue");
             rgba = device.CreateBuffer((nuint)length, MTLResourceOptions.StorageModeShared)
                 ?? throw new InvalidOperationException("No Metal pixel buffer");
-            parameters = device.CreateBuffer(MetalLightingParameters.Capacity * sizeof(float), MTLResourceOptions.StorageModeShared)
+            parameters = device.CreateBuffer(LightingParameters.Capacity * sizeof(float), MTLResourceOptions.StorageModeShared)
                 ?? throw new InvalidOperationException("No Metal parameter buffer");
         }
         catch
@@ -39,8 +45,24 @@ internal sealed class MetalLighting : IDisposable
         }
     }
 
-    public bool TryApply(byte[] pixels, int width, SceneLighting scene)
+    public bool TryApply(ReadOnlySpan<byte> source, Span<byte> destination, SceneLighting lighting)
     {
+        if (compare)
+        {
+            compare = false;
+            LightingComparison.Run(source.ToArray(), width, lighting, new LightingCompositor(width), this);
+        }
+        return Compute(source, destination, width, lighting);
+    }
+
+    internal unsafe bool Compute(ReadOnlySpan<byte> pixels, Span<byte> destination, int width, SceneLighting scene)
+    {
+        // Diagnostics can use a smaller frame than the owning surface.
+        if (width <= 0 || pixels.IsEmpty || (nuint)pixels.Length > rgba.Length ||
+            pixels.Length != destination.Length || pixels.Length % (width * 4) != 0)
+        {
+            return false;
+        }
         int height = pixels.Length / 4 / width;
         int count = inputs.Pack(scene, width, height);
         if (count == 0)
@@ -49,7 +71,8 @@ internal sealed class MetalLighting : IDisposable
         }
 
         Marshal.Copy(inputs.Values, 0, parameters.Contents, count);
-        Marshal.Copy(pixels, 0, rgba.Contents, pixels.Length);
+        var shared = new Span<byte>((void*)rgba.Contents, pixels.Length);
+        pixels.CopyTo(shared);
 
         using var command = queue.CommandBuffer();
         using var encoder = command.ComputeCommandEncoder;
@@ -65,7 +88,7 @@ internal sealed class MetalLighting : IDisposable
         {
             throw new InvalidOperationException(command.Error?.LocalizedDescription);
         }
-        Marshal.Copy(rgba.Contents, pixels, 0, pixels.Length);
+        shared.CopyTo(destination);
         return true;
     }
 

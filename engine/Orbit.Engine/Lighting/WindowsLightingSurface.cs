@@ -11,19 +11,20 @@ namespace Orbit.Engine;
 internal sealed class PlatformLightingSurface : IDisposable
 {
     private readonly CanvasRenderTarget bitmap;
-    private readonly LightingCompositor compositor;
+    private readonly LightingPipeline compositor;
     private readonly byte[] pixels;
     private readonly IBuffer buffer;
 
-    public PlatformLightingSurface(PlatformCanvas canvas, int width, int height)
+    public PlatformLightingSurface(PlatformCanvas canvas, int width, int height,
+        Func<LightingSurfaceInfo, ILightingBackend> factory)
     {
         Width = width;
         Height = height;
-        compositor = new LightingCompositor(width, bgra: true);
         pixels = new byte[width * height * 4];
         buffer = pixels.AsBuffer();
         bitmap = new CanvasRenderTarget(canvas.Session.Device, width, height, 96,
             DirectXPixelFormat.B8G8R8A8UIntNormalized, CanvasAlphaMode.Premultiplied);
+        compositor = new LightingPipeline(new(width, height, LightingPixelFormat.Bgra8888), factory);
     }
 
     public int Width { get; }
@@ -53,6 +54,10 @@ internal sealed class PlatformLightingSurface : IDisposable
             new Rect(0, 0, Width, Height), 1, CanvasImageInterpolation.NearestNeighbor);
     }
 
-    public void Dispose() => bitmap.Dispose();
+    public void Dispose()
+    {
+        compositor.Dispose();
+        bitmap.Dispose();
+    }
 }
 #endif

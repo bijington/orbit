@@ -42,7 +42,7 @@ internal sealed class SceneRenderer(GameSceneView view, IGameScene scene) : IDra
             if (surface == null || !surface.Matches(target, viewport))
             {
                 Dispose();
-                surface = new PlatformLightingSurface(target, viewport.Width, viewport.Height);
+                surface = new PlatformLightingSurface(target, viewport.Width, viewport.Height, view.LightingBackendFactory);
             }
 
             surface.Draw(world, lighting, target, destination);
