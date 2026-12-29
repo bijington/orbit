@@ -38,4 +38,6 @@ jobs:
     - name: Build tests
       run: dotnet build engine/Orbit.Engine.Tests/Orbit.Engine.Tests.csproj --no-restore -c Release
     - name: Run tests
-      run: dotnet test engine/Orbit.Engine.Tests/Orbit.Engine.Tests.csproj --no-restore
+      run: dotnet test engine/Orbit.Engine.Tests/Orbit.Engine.Tests.csproj --no-restore -c Release
+    - name: Build lighting playground
+      run: dotnet build games/LightingPlayground/LightingPlayground.csproj -c Release -f net11.0-windows10.0.19041.0

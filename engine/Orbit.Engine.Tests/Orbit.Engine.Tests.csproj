@@ -23,4 +23,7 @@
     <ProjectReference Include="../Orbit.Engine.Skia/Orbit.Engine.Skia.csproj" />
     <ProjectReference Include="..\Orbit.Engine\Orbit.Engine.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../games/LightingPlayground/FrameSample.cs" Link="FrameSample.cs" />
+  </ItemGroup>
 </Project>

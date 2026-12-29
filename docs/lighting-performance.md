@@ -2,6 +2,25 @@
 
 See [O11 lighting backends](lighting-backends.md) for current platform options and [O10 multi-light Metal](#o10-multi-light-metal) for the original shader measurements.
 
+## O19 playground comparison
+
+Apple M1, Mac Catalyst ARM64 Release, .NET 11. Each row is one run of the [playground comparison](../games/LightingPlayground/README.md#compare-renderers) at the default preset, with a fixed 640 × 440 world. The playground requests redraws every 8 ms, discards 12 warm-ups and samples 90 draws per renderer in the order shown.
+
+| Scene | Renderer | Draws/s | Mean draw (ms) | p95 draw (ms) |
+| --- | --- | ---: | ---: | ---: |
+| Twin lights | MAUI Graphics | 46.9 | 14.94 | 16.67 |
+| Twin lights | Skia CPU | 53.0 | 15.05 | 17.22 |
+| Twin lights | Skia GPU direct | 75.0 | 0.76 | 1.24 |
+| Solar eclipse | MAUI Graphics | 67.5 | 3.87 | 5.31 |
+| Solar eclipse | Skia CPU | 75.0 | 4.71 | 5.76 |
+| Solar eclipse | Skia GPU direct | 74.9 | 2.72 | 3.77 |
+
+A repeat run of Twin lights measured 37.4 draws/s on MAUI (19.20 ms mean, 25.47 ms p95), 38.6 on Skia CPU (19.87 ms mean, 27.62 ms p95) and 74.9 on direct GPU (0.90 ms mean, 1.51 ms p95). CPU results varied considerably between runs.
+
+Direct GPU rendering freed the most UI thread time in the twin-light preset. In the solar scene both Skia paths reached about 75 draws per second. The callback rate includes dispatcher delays and can differ from the display refresh rate. Timings include world drawing, lighting and synchronous presentation work. GPU execution can continue after submission. These figures cannot predict performance on devices that need readback or CPU fallback.
+
+To instrument another game, subscribe to `GameSceneView.FrameDrawn` and record the supplied `TimeSpan` on the UI thread. Keep the handler short. Only views using the lighting or custom rendering pipeline raise this event. Unsubscribe when finished to skip timing overhead.
+
 ## O8 single-sun baseline
 
 Orbit uses the optimized CPU path by default on every platform. The Metal experiment accelerates the lighting pass on Apple devices. MAUI and Core Graphics still draw and present the scene. Metal buys more room for a detailed world, with little change to the draw cadence on the test Mac.

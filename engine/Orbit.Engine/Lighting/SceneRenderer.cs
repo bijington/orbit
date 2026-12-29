@@ -17,6 +17,14 @@ internal sealed class SceneRenderer(GameSceneView view, GameScene world) : IDraw
     public void Draw(ICanvas canvas, RectF dirtyRect)
     {
         if (view.RenderingSuspended) return;
+        var observer = view.FrameObserver;
+        var start = observer == null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
+        DrawWorld(canvas, dirtyRect);
+        observer?.Invoke(System.Diagnostics.Stopwatch.GetElapsedTime(start));
+    }
+
+    private void DrawWorld(ICanvas canvas, RectF dirtyRect)
+    {
         IDrawable scene = world;
         var lighting = world.Lighting ?? Unlit;
         if (!lighting.Enabled && lighting.LogicalSize is null && view.WorldRendererFactory == null)

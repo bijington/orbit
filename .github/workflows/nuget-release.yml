@@ -25,6 +25,15 @@ jobs:
         id: get_version
         uses: battila7/get-version-action@v2
 
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '21'
+      - name: Install MAUI
+        run: dotnet workload install maui
       - name: Package releases
         shell: pwsh
         run: |
