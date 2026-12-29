@@ -25,8 +25,11 @@ Replace the final call with `.UseOrbitSkia(useGpu: true)`. Call it once during
 startup. The first registered world factory wins.
 
 - iOS and Mac Catalyst use Metal to present the lit world directly.
-- Android uses OpenGL ES 3. Windows needs compatible EGL and GLES libraries
-  from ANGLE. These paths read the completed frame back for MAUI presentation.
+- Android uses OpenGL ES 3 and presents to a TextureView on hardware-accelerated
+  hosts. It can copy frames back to MAUI while the texture becomes available.
+- Windows needs compatible EGL and GLES libraries from ANGLE. It copies frames
+  back to MAUI by default. The experimental Win2D texture path is for validation
+  only. Set `ORBIT_WINDOWS_TEXTURE=1` to try it on a Windows test host.
 - An unavailable context falls back to CPU Skia. An explicit lighting factory
   keeps the existing lighting pipeline. More than four enabled sources in
   any one category (point lights, directional lights, occluders or emissive
@@ -38,3 +41,6 @@ fallback reason. Measure on the target device before enabling GPU by default.
 ### Renderer precedence
 
 A custom view lighting factory needs CPU-accessible pixels. It bypasses GPU world rendering even when GPU acceleration is requested. Clear the factory to allow GPU presentation again. The ORBIT_LIGHTING environment variable selects a diagnostic lighting backend only on the bitmap path when no custom factory is set.
+Read `GameSceneView.RenderStatistics` on the UI thread to compare direct GPU,
+readback and fallback counts. Counters persist across scene and size changes.
+Subtract two snapshots to measure a specific time interval.

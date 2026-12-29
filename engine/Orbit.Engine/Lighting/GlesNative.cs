@@ -22,6 +22,12 @@ internal static unsafe class GlesNative
     [DllImport(Egl)] internal static extern nint eglGetDisplay(nint nativeDisplay);
     [DllImport(Egl)] internal static extern int eglInitialize(nint display, nint major, nint minor);
     [DllImport(Egl)] internal static extern int eglChooseConfig(nint display, int* attributes, out nint config, int size, out int count);
+#if WINDOWS
+    [DllImport(Egl)] internal static extern nint eglCreatePbufferFromClientBuffer(nint display, int type, nint buffer, nint config, int* attributes);
+    [DllImport(Egl)] internal static extern int eglTerminate(nint display);
+#endif
+    [DllImport(Egl)] internal static extern nint eglCreateWindowSurface(nint display, nint config, nint window, nint attributes);
+    [DllImport(Egl)] internal static extern int eglSwapBuffers(nint display, nint surface);
     [DllImport(Egl)] internal static extern nint eglCreatePbufferSurface(nint display, nint config, int* attributes);
     [DllImport(Egl)] internal static extern nint eglCreateContext(nint display, nint config, nint share, int* attributes);
     [DllImport(Egl)] internal static extern int eglDestroySurface(nint display, nint surface);

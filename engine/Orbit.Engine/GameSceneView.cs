@@ -13,7 +13,45 @@ public class GameSceneView : GraphicsView
     public GameSceneView()
     {
         BackgroundColor = Colors.Transparent;
-        Unloaded += (_, _) => renderer?.Dispose();
+        Loaded += (_, _) => AttachWindow(Window);
+        Unloaded += (_, _) => AttachWindow(null);
+    }
+
+    private Window observedWindow;
+    internal bool RenderingSuspended { get; private set; }
+    internal RenderCounters Counters { get; } = new();
+
+    /// <summary>Lifetime totals for backed world frames, across scenes and resizes. Read on the UI thread.</summary>
+    public RenderStatistics RenderStatistics => Counters.Snapshot();
+
+    private void AttachWindow(Window window)
+    {
+        if (observedWindow != null)
+        {
+            observedWindow.Stopped -= Suspend;
+            observedWindow.Resumed -= Resume;
+        }
+        observedWindow = window;
+        if (window == null)
+        {
+            Suspend(this, EventArgs.Empty);
+            return;
+        }
+        window.Stopped += Suspend;
+        window.Resumed += Resume;
+        Resume(this, EventArgs.Empty);
+    }
+
+    private void Suspend(object sender, EventArgs args)
+    {
+        RenderingSuspended = true;
+        renderer?.Dispose();
+    }
+
+    private void Resume(object sender, EventArgs args)
+    {
+        RenderingSuspended = false;
+        Invalidate();
     }
 
     /// <summary>

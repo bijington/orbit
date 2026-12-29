@@ -12,7 +12,7 @@ public interface IWorldRenderer : IDisposable
 
 // A full-frame renderer may present directly or hand a finished buffer to MAUI.
 // Fallback leaves both rasterization and lighting to the original pipeline.
-internal enum FrameResult { Fallback, Composited, Presented }
+internal enum FrameResult { Raster, Fallback, DeviceLost, Composited, Presented }
 
 internal interface IFrameRenderer : IWorldRenderer
 {

@@ -35,6 +35,9 @@ public partial class MainPage : ContentPage
         this.statisticsManager = statisticsManager;
         GameView.SizeChanged += (_, _) => ResizeWorld();
         gameSceneManager.StateChanged += OnGameSceneManagerStateChanged;
+#if ORBIT_VALIDATION
+        Loaded += RunValidation;
+#endif
         gameSceneManager.LoadScene<HomeScene>(GameView);
     }
 
