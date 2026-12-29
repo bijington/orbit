@@ -1,0 +1,73 @@
+name: Validate engine preview
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      VERSION: 0.3.0-preview.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '21'
+      - run: dotnet workload install maui
+      - run: dotnet test engine/Orbit.Engine.Tests -c Release
+      - name: Pack and inspect all platforms
+        shell: pwsh
+        run: |
+          foreach ($name in 'Orbit.Engine','Orbit.Engine.Skia') {
+            dotnet pack engine/$name -c Release -p:GeneratePackageOnBuild=false -p:Version=$env:VERSION -o preview
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $package = "preview/Bijington.$name.$env:VERSION"
+            foreach ($ext in 'nupkg','snupkg') {
+              $zip = [IO.Compression.ZipFile]::OpenRead("$package.$ext")
+              try {
+                $suffix = if ($ext -eq 'nupkg') { 'dll' } else { 'pdb' }
+                foreach ($platform in 'net11.0','net11.0-android*','net11.0-ios*','net11.0-maccatalyst*','net11.0-windows*') {
+                  if (!($zip.Entries.FullName -like "lib/$platform/$name.$suffix")) {
+                    throw "Missing $platform in $package.$ext"
+                  }
+                }
+              } finally { $zip.Dispose() }
+            }
+          }
+      - name: Build unpackaged Windows consumer from preview packages
+        run: >
+          dotnet build games/LightingPlayground -c Release -f net11.0-windows10.0.19041.0
+          -p:OrbitBenchmark=true -p:OrbitPreviewVersion=$env:VERSION
+          -p:RestoreAdditionalProjectSources="$pwd/preview"
+          -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true
+          -p:RuntimeIdentifierOverride=win-x64
+      - name: Run Windows comparison
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem games/LightingPlayground/bin/Release -Recurse -Filter LightingPlayground.exe | Select-Object -First 1
+          $report = Join-Path $env:TEMP 'orbit-benchmark.txt'
+          if (Test-Path $report) { throw "Expected a clean runner" }
+          $process = Start-Process $exe.FullName -PassThru
+          try {
+            for ($i=0; $i -lt 220 -and !(Test-Path $report); $i++) {
+              if ($process.HasExited) { throw "Playground exited before reporting" }
+              Start-Sleep 1
+            }
+            $rows = Get-Content $report -ErrorAction Stop
+            $rows
+            if (($rows -match 'FPS').Count -ne 6) { throw "Incomplete comparison" }
+            Copy-Item $report preview/
+          } finally {
+            if (!$process.HasExited) { $process.Kill() }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbit-engine-preview
+          path: preview/

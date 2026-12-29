@@ -40,3 +40,21 @@ view.Invalidate();
 ```
 
 Pass `false` for Skia CPU or assign `null` to the factory to return to MAUI Graphics. For an app-wide Skia default, register `.UseOrbitSkia(useGpu: true)` on the app builder.
+
+## Run both presets unattended
+
+Build with `-p:OrbitBenchmark=true` and launch the app. Keep it in the foreground until the footer says **Benchmark complete**. The app runs Twin lights followed by Solar eclipse using the same comparison as the button. A successful report has two preset headings and six timing rows. A timeout or cancellation stops the run. Check the file timestamp to avoid reading an earlier run.
+
+The app writes `orbit-benchmark.txt` to its MAUI app data directory, or the current user's temporary directory on Windows. Android also logs each line under the `OrbitBenchmark` tag. Rebuild without the flag for interactive use.
+
+To validate local packages, supply both the version and the folder containing the matching engine and Skia packages. For example, from the repository root on Apple Silicon with a booted iPhone simulator, run
+
+```sh
+dotnet build games/LightingPlayground -f net11.0-ios -r iossimulator-arm64 -c Release \
+  -p:OrbitBenchmark=true -p:OrbitPreviewVersion=0.3.0-preview.1 \
+  -p:RestoreAdditionalProjectSources="$PWD/preview"
+xcrun simctl install booted games/LightingPlayground/bin/Release/net11.0-ios/iossimulator-arm64/LightingPlayground.app
+xcrun simctl launch booted com.tinysoft.orbit.playground
+```
+
+Without `OrbitPreviewVersion` the playground uses the local project reference. The manual [Windows preview workflow](../../.github/workflows/engine-preview.yml) builds packages and symbols for all five frameworks, checks the archives and runs an unpackaged Windows consumer. It only uploads artifacts to the workflow run. A hosted runner can exercise CPU fallback. Record the actual path on physical devices before drawing conclusions about GPU performance.

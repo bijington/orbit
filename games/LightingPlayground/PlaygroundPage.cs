@@ -123,6 +123,33 @@ public sealed class PlaygroundPage : ContentPage
         timer.Interval = TimeSpan.FromMilliseconds(750);
         timer.Tick += (_, _) => Report();
         Loaded += (_, _) => { ResetSample(); timer.Start(); };
+#if ORBIT_BENCHMARK
+        Loaded += async (_, _) =>
+        {
+            if (benchmarkStarted) return;
+            benchmarkStarted = true;
+            var report = new List<string>();
+            foreach (var solar in new[] { false, true })
+            {
+                SelectScene(solar);
+                await Task.Delay(1000);
+                var rows = await Compare(header, toolbar, renderers);
+                report.Add(solar ? "Solar eclipse" : "Twin lights");
+                report.AddRange(rows ?? ["Comparison cancelled"]);
+                if (rows?.Count != 3) break;
+            }
+            var path = Path.Combine(FileSystem.AppDataDirectory, "orbit-benchmark.txt");
+#if WINDOWS
+            path = Path.Combine(Path.GetTempPath(), "orbit-benchmark.txt");
+#endif
+            File.WriteAllLines(path + ".tmp", report);
+            File.Move(path + ".tmp", path, true);
+#if ANDROID
+            foreach (var line in report) Android.Util.Log.Info("OrbitBenchmark", line);
+#endif
+            status.Text = "Benchmark complete";
+        };
+#endif
         Unloaded += (_, _) => { comparison?.Cancel(); timer.Stop(); };
     }
 
@@ -184,17 +211,19 @@ public sealed class PlaygroundPage : ContentPage
         ResetSample();
     }
 
-    private async Task Compare(Grid header, Grid toolbar, Grid renderers)
+    private bool benchmarkStarted = false;
+
+    private async Task<List<string>> Compare(Grid header, Grid toolbar, Grid renderers)
     {
         if (comparison != null)
         {
             comparison.Cancel();
-            return;
+            return null;
         }
         if (!scene.Lighting.Enabled)
         {
             await DisplayAlertAsync("Lighting disabled", "Enable lighting to compare lit frames.", "Close");
-            return;
+            return null;
         }
         var original = renderer;
         var resume = playing;
@@ -232,8 +261,8 @@ public sealed class PlaygroundPage : ContentPage
             }
             message = string.Join("\n\n", results);
         }
-        catch (OperationCanceledException) { return; }
-        catch (Exception error) { message = error.Message; }
+        catch (OperationCanceledException) { return null; }
+        catch (Exception error) { message = error.Message; results = [message]; }
         finally
         {
             redraw.Stop();
@@ -244,8 +273,9 @@ public sealed class PlaygroundPage : ContentPage
             compare.Text = "Compare renderers";
             if (resume && IsLoaded) SetPlaying(true);
         }
-        if (IsLoaded)
+        if (IsLoaded && !benchmarkStarted)
             await DisplayAlertAsync($"{(scene.Solar ? "Solar eclipse" : "Twin lights")} · {Frames} frames each", message, "Close");
+        return results;
     }
 
     private void SelectScene(bool solar)

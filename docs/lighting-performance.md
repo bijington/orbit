@@ -2,6 +2,21 @@
 
 See [O11 lighting backends](lighting-backends.md) for current platform options and [O10 multi-light Metal](#o10-multi-light-metal) for the original shader measurements.
 
+## O20 mobile preview validation
+
+The [unattended playground](../games/LightingPlayground/README.md#run-both-presets-unattended) consumed local `Bijington.Orbit.Engine.Skia` and its transitive engine dependency at `0.3.0-preview.1`. Both presets used the O19 sampling method. Each cell gives draws per second, then mean and p95 draw time in milliseconds. These are single runs on virtual devices hosted by an Apple M1. A physical phone or Windows machine can have different bottlenecks.
+
+| Target | Scene | MAUI | Skia CPU | GPU request | Observed path |
+| --- | --- | ---: | ---: | ---: | --- |
+| iPhone 18 Pro simulator, iOS 27.2 | Twin lights | 44.6 / 17.93 / 23.63 | 46.3 / 18.20 / 24.91 | 60.0 / 0.89 / 1.29 | Direct |
+| iPhone 18 Pro simulator, iOS 27.2 | Solar eclipse | 45.7 / 18.52 / 23.88 | 60.0 / 5.23 / 5.61 | 60.0 / 4.04 / 4.39 | Direct |
+| Android API 35 ARM64 emulator | Twin lights | 52.6 / 11.41 / 31.24 | 59.4 / 8.80 / 10.06 | 54.6 / 13.06 / 15.45 | Direct via SwiftShader |
+| Android API 35 ARM64 emulator | Solar eclipse | 60.0 / 3.16 / 4.52 | 60.0 / 6.51 / 8.01 | 30.0 / 18.48 / 20.64 | Direct via SwiftShader |
+
+Android used emulator 37.3.10 with a 320 × 640 display, SwiftShader, and a Release APK with trimming and ReadyToRun disabled. Direct presentation avoided readback but the emulator executed graphics commands in software. Android reported three PNG metadata warnings during the run. Chunk checksums passed for all three source PNGs. Verify the solar artwork visually on hardware before release.
+
+Use standard Release settings for the iOS simulator. An initial project-reference run with ReadyToRun disabled exceeded the 30-second MAUI limit on Twin lights.
+
 ## O19 playground comparison
 
 Apple M1, Mac Catalyst ARM64 Release, .NET 11. Each row is one run of the [playground comparison](../games/LightingPlayground/README.md#compare-renderers) at the default preset, with a fixed 640 × 440 world. The playground requests redraws every 8 ms, discards 12 warm-ups and samples 90 draws per renderer in the order shown.
