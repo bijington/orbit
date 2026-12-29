@@ -50,6 +50,8 @@ Use `.UseOrbitSkia(useGpu: true)` to request GPU drawing and lighting with CPU f
 An existing per-view renderer takes precedence. Scenes keep using `ICanvas`
 and the lighting pass is configured independently.
 
+Try the [Lighting Playground](games/LightingPlayground/README.md) to compare renderers, tune shadows and copy lighting settings into your game.
+
 ### Creating your first `GameScene`
 
 A `GameScene` represents a screen in your game and its associated state. This is typically your home screen, actual game screen or even individual levels.
