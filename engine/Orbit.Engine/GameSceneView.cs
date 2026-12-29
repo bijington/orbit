@@ -1,4 +1,5 @@
-﻿namespace Orbit.Engine;
+﻿#nullable enable
+namespace Orbit.Engine;
 
 /// <summary>
 /// A <see cref="View"/> that can be added to your applications UI and enables the ability to render
@@ -18,21 +19,21 @@ public class GameSceneView : GraphicsView
     }
 
     /// <summary>
-    /// Elapsed time inside a lighting or custom renderer draw, reported on the UI thread.
+    /// Elapsed draw time for lit, fixed-size or custom-rendered scenes on the UI thread.
     /// Includes CPU submission and synchronous waits, excludes asynchronous GPU completion.
     /// </summary>
-    public event Action<TimeSpan> FrameDrawn;
+    public event Action<TimeSpan>? FrameDrawn;
 
-    internal Action<TimeSpan> FrameObserver => FrameDrawn;
+    internal Action<TimeSpan>? FrameObserver => FrameDrawn;
 
-    private Window observedWindow;
+    private Window? observedWindow;
     internal bool RenderingSuspended { get; private set; }
     internal RenderCounters Counters { get; } = new();
 
     /// <summary>Lifetime totals for backed world frames, across scenes and resizes. Read on the UI thread.</summary>
     public RenderStatistics RenderStatistics => Counters.Snapshot();
 
-    private void AttachWindow(Window window)
+    private void AttachWindow(Window? window)
     {
         if (observedWindow != null)
         {
@@ -50,13 +51,13 @@ public class GameSceneView : GraphicsView
         Resume(this, EventArgs.Empty);
     }
 
-    private void Suspend(object sender, EventArgs args)
+    private void Suspend(object? sender, EventArgs args)
     {
         RenderingSuspended = true;
         renderer?.Dispose();
     }
 
-    private void Resume(object sender, EventArgs args)
+    private void Resume(object? sender, EventArgs args)
     {
         RenderingSuspended = false;
         Invalidate();
@@ -66,7 +67,7 @@ public class GameSceneView : GraphicsView
     /// Optional custom lighting pass. Return a new instance per surface, or null for CPU.
     /// Setting this overrides the environment selection and releases the previous surface.
     /// </summary>
-    public Func<LightingSurfaceInfo, ILightingBackend> LightingBackendFactory
+    public Func<LightingSurfaceInfo, ILightingBackend?>? LightingBackendFactory
     {
         get;
         set
@@ -78,20 +79,39 @@ public class GameSceneView : GraphicsView
         }
     }
 
+    private Func<LightingSurfaceInfo, IWorldRenderer>? defaultFactory;
+    private Func<LightingSurfaceInfo, IWorldRenderer>? localFactory;
+
+    /// <summary>True while the view follows the application renderer on each scene load.</summary>
+    public bool UsesDefaultRenderer { get; private set; } = true;
+
     /// <summary>
-    /// Optional per-surface renderer for GameScene worlds.
-    /// Null selects the native MAUI Graphics canvas. Independent of the lighting pass.
+    /// Effective world renderer. Assigning a factory or null (native MAUI Graphics)
+    /// overrides the application choice across scene loads. Use <see cref="UseDefaultRenderer"/>
+    /// to inherit again. Return a fresh renderer per surface.
     /// </summary>
-    public Func<LightingSurfaceInfo, IWorldRenderer> WorldRendererFactory
+    public Func<LightingSurfaceInfo, IWorldRenderer>? WorldRendererFactory
     {
-        get;
+        get => UsesDefaultRenderer ? defaultFactory : localFactory;
         set
         {
-            if (field == value) return;
-            field = value;
-            UpdateDrawable();
-            Invalidate();
+            var previous = WorldRendererFactory;
+            UsesDefaultRenderer = false;
+            localFactory = value;
+            if (previous != value) UpdateDrawable();
         }
+    }
+
+    /// <summary>Keep this view on native MAUI Graphics, even when Skia is registered.</summary>
+    public void UseMauiGraphics() => WorldRendererFactory = null;
+
+    /// <summary>Clear any local override and immediately restore the application's renderer.</summary>
+    public void UseDefaultRenderer()
+    {
+        if (UsesDefaultRenderer) return;
+        UsesDefaultRenderer = true;
+        localFactory = null;
+        UpdateDrawable();
     }
 
     /// <summary>
@@ -102,7 +122,7 @@ public class GameSceneView : GraphicsView
     {
         world = default;
         if (!(Width > 0 && Height > 0)) return false;
-        var logical = (Scene as GameScene)?.Lighting?.LogicalSize;
+        var logical = (Scene as GameScene)?.EffectiveSize;
         if (logical == null)
         {
             if (!(point.X >= 0 && point.X < Width && point.Y >= 0 && point.Y < Height)) return false;
@@ -112,29 +132,35 @@ public class GameSceneView : GraphicsView
         return LightingViewport.Fit(new SizeF((float)Width, (float)Height), logical).TryMap(point, out world);
     }
 
-    private IGameScene scene;
-    private SceneRenderer renderer;
+    internal void AttachScene(IGameScene? next, Func<LightingSurfaceInfo, IWorldRenderer>? factory)
+    {
+        defaultFactory = factory;
+        Scene = next;
+    }
+
+    private IGameScene? scene;
+    private SceneRenderer? renderer;
 
     /// <summary>Result of the latest lighting pass on this view.</summary>
     public LightingStatus LightingStatus => renderer?.Status ?? LightingStatus.Inactive;
 
     /// <summary>
-    /// Gets the currently loaded <see cref="IGameScene"/> implementation.
+    /// Gets the loaded scene, or null when the view is detached.
     /// </summary>
-    public IGameScene Scene
+    public IGameScene? Scene
     {
         get => scene;
         internal set
         {
             if (scene is GameScene previous)
             {
-                previous.LightingPathChanged -= UpdateDrawable;
+                previous.RenderingChanged -= UpdateDrawable;
             }
 
             scene = value;
             if (scene is GameScene current)
             {
-                current.LightingPathChanged += UpdateDrawable;
+                current.RenderingChanged += UpdateDrawable;
             }
 
             UpdateDrawable();
@@ -144,9 +170,12 @@ public class GameSceneView : GraphicsView
     private void UpdateDrawable()
     {
         renderer?.Dispose();
-        renderer = scene is GameScene world && (world.Lighting != null || WorldRendererFactory != null)
-            ? new SceneRenderer(this, world)
+        var game = scene as GameScene;
+        bool needsRenderer = game?.Lighting != null || game?.LogicalSize != null || WorldRendererFactory != null;
+        renderer = needsRenderer && scene != null
+            ? new SceneRenderer(this, scene)
             : null;
         Drawable = renderer is null ? scene : renderer;
+        Invalidate();
     }
 }

@@ -4,7 +4,7 @@ using Microsoft.Maui.Graphics.Platform;
 
 namespace Orbit.Engine;
 
-internal sealed class SceneRenderer(GameSceneView view, GameScene world) : IDrawable, IDisposable
+internal sealed class SceneRenderer(GameSceneView view, IGameScene world) : IDrawable, IDisposable
 {
 #if MACCATALYST || IOS || ANDROID || WINDOWS
     private PlatformLightingSurface surface;
@@ -26,8 +26,10 @@ internal sealed class SceneRenderer(GameSceneView view, GameScene world) : IDraw
     private void DrawWorld(ICanvas canvas, RectF dirtyRect)
     {
         IDrawable scene = world;
-        var lighting = world.Lighting ?? Unlit;
-        if (!lighting.Enabled && lighting.LogicalSize is null && view.WorldRendererFactory == null)
+        var game = world as GameScene;
+        var lighting = game?.Lighting ?? Unlit;
+        var logicalSize = game?.EffectiveSize;
+        if (!lighting.Enabled && logicalSize is null && view.WorldRendererFactory == null)
         {
             Dispose();
             scene.Draw(canvas, dirtyRect);
@@ -43,7 +45,7 @@ internal sealed class SceneRenderer(GameSceneView view, GameScene world) : IDraw
             return;
         }
 
-        var viewport = LightingViewport.Fit(new SizeF((float)view.Width, (float)view.Height), lighting.LogicalSize);
+        var viewport = LightingViewport.Fit(new SizeF((float)view.Width, (float)view.Height), logicalSize);
         var destination = viewport.Destination;
 #if MACCATALYST || IOS || ANDROID || WINDOWS
         object platform = canvas;
@@ -80,7 +82,7 @@ internal sealed class SceneRenderer(GameSceneView view, GameScene world) : IDraw
         }
         Dispose();
         Status = lighting.Enabled ? LightingStatus.Unavailable : LightingStatus.Inactive;
-        if (lighting.LogicalSize is null)
+        if (logicalSize is null)
         {
             scene.Draw(canvas, dirtyRect);
             return;
@@ -92,7 +94,7 @@ internal sealed class SceneRenderer(GameSceneView view, GameScene world) : IDraw
             canvas.ClipRectangle(destination.X, destination.Y, destination.Width, destination.Height);
             canvas.Translate(destination.X, destination.Y);
             canvas.Scale(destination.Width / viewport.Width, destination.Height / viewport.Height);
-            world.Render(canvas, new RectF(0, 0, viewport.Width, viewport.Height));
+            scene.Draw(canvas, new RectF(0, 0, viewport.Width, viewport.Height));
         }
         finally
         {

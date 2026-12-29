@@ -21,8 +21,10 @@ and clean the build output to exclude SkiaSharp from the app bundle.
 
 ## Optional GPU rendering
 
-Replace the final call with `.UseOrbitSkia(useGpu: true)`. Call it once during
+Replace the final call with `.UseOrbitSkia(options => options.UseGpu = true)` or the shorter `.UseOrbitSkia(useGpu: true)`. Call it once during
 startup. The first registered world factory wins.
+
+A view follows the application choice by default. Call `view.UseMauiGraphics()` for a persistent native override, or set `view.WorldRendererFactory = SkiaBuilderExtensions.CreateSkiaRenderer(useGpu: true)`. Assigning null also selects native rendering. Call `view.UseDefaultRenderer()` to inherit the app choice again. These changes preserve the active scene.
 
 - iOS and Mac Catalyst use Metal to present the lit world directly.
 - Android uses OpenGL ES 3 and presents to a TextureView on hardware-accelerated

@@ -1,7 +1,7 @@
 ﻿namespace Orbit.Engine;
 
 /// <summary>
-/// Interface definition representing a scene or level in a game.
+/// A loadable scene. Implement IDrawable.Draw for presentation, or derive from GameScene for lighting and viewport support.
 /// </summary>
 public interface IGameScene : IDrawable, IGameObjectContainer
 {

@@ -47,7 +47,7 @@ internal sealed class PlatformLightingSurface : IDisposable
     public bool Matches(PlatformCanvas canvas, LightingViewport size) =>
         Width == size.Width && Height == size.Height && bitmap.Device == canvas.Session.Device;
 
-    public FrameResult Draw(GameSceneView view, GameScene scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
+    public FrameResult Draw(GameSceneView view, IDrawable scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
     {
         var frame = renderer is IFrameRenderer gpu
             ? gpu.Render(view, scene, lighting, destination, pixels)
@@ -67,7 +67,7 @@ internal sealed class PlatformLightingSurface : IDisposable
             {
                 session.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0));
                 using var world = new PlatformCanvas { Session = session, CanvasSize = bitmap.Size };
-                scene.Render(world, new RectF(0, 0, Width, Height));
+                scene.Draw(world, new RectF(0, 0, Width, Height));
             }
 
             bitmap.GetPixelBytes(buffer);

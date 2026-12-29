@@ -13,6 +13,13 @@ internal readonly record struct LightingViewport(int Width, int Height, RectF De
         return true;
     }
 
+    internal static void ValidateSize(SizeF? value)
+    {
+        static bool Valid(float size) => size > 0 && size < int.MaxValue && float.IsInteger(size);
+        if (value is SizeF size && (!Valid(size.Width) || !Valid(size.Height)))
+            throw new ArgumentOutOfRangeException(nameof(value), "Use positive whole-number world dimensions.");
+    }
+
     public static LightingViewport Fit(SizeF view, SizeF? logical)
     {
         var size = logical ?? new SizeF(MathF.Ceiling(view.Width), MathF.Ceiling(view.Height));

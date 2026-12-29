@@ -21,6 +21,7 @@ public class FirstScene : GameScene
     {
         this.settingsService = settingsService;
         
+        LogicalSize = LightingDemo.WorldSize;
         Lighting = Demo.Lighting;
         Add(pinkMan);
         Add(floorTile);

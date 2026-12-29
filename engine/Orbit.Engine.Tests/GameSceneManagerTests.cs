@@ -29,7 +29,8 @@ public class Tests
     [Test]
     public void InitialStateShouldBeEmpty()
     {
-        GameSceneManager manager = new(new MockDispatcher(), null);
+        GameSceneManager manager = new(new MockDispatcher(),
+            MockServiceScopeFactory.ThatProvides(() => throw new System.InvalidOperationException()));
 
         manager.State.Should().Be(GameState.Empty);
     }

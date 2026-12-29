@@ -2,13 +2,10 @@
 
 The game loop listens for a display callback on the UI thread. Mac Catalyst and iOS use CADisplayLink, Android uses Choreographer and Windows uses CompositionTarget.Rendering. The platform-independent .NET target uses the dispatcher and a monotonic stopwatch.
 
-The engine defaults to 60 updates per second. Set the concrete manager's FrameRate before starting a scene to choose a different target. A value of zero accepts every distinct display callback. Orbit requests up to 120 updates per second and opts in to high refresh rates in its iPhone manifest. Platformer keeps the default. The OS, active display, power settings and rendering workload determine the actual cadence.
+The engine defaults to 60 updates per second. Set `IGameSceneManager.FrameRate` before starting a scene to choose a different target. A value of zero accepts every distinct display callback. Orbit requests up to 120 updates per second and opts in to high refresh rates in its iPhone manifest. Platformer keeps the default. The OS, active display, power settings and rendering workload determine the actual cadence.
 
 ```csharp
-if (gameSceneManager is GameSceneManager engine)
-{
-    engine.FrameRate = 120;
-}
+gameSceneManager.FrameRate = 120;
 ```
 
 ## Simulation contract

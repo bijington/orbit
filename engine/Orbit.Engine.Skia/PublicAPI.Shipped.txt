@@ -1,0 +1,10 @@
+#nullable enable
+Orbit.Engine.OrbitSkiaOptions
+Orbit.Engine.OrbitSkiaOptions.OrbitSkiaOptions() -> void
+Orbit.Engine.OrbitSkiaOptions.UseGpu.get -> bool
+Orbit.Engine.OrbitSkiaOptions.UseGpu.set -> void
+Orbit.Engine.SkiaBuilderExtensions
+static Orbit.Engine.SkiaBuilderExtensions.CreateSkiaRenderer(bool useGpu = false) -> System.Func<Orbit.Engine.LightingSurfaceInfo, Orbit.Engine.IWorldRenderer!>!
+static Orbit.Engine.SkiaBuilderExtensions.UseOrbitSkia(this Microsoft.Maui.Hosting.MauiAppBuilder! builder) -> Microsoft.Maui.Hosting.MauiAppBuilder!
+static Orbit.Engine.SkiaBuilderExtensions.UseOrbitSkia(this Microsoft.Maui.Hosting.MauiAppBuilder! builder, bool useGpu) -> Microsoft.Maui.Hosting.MauiAppBuilder!
+static Orbit.Engine.SkiaBuilderExtensions.UseOrbitSkia(this Microsoft.Maui.Hosting.MauiAppBuilder! builder, System.Action<Orbit.Engine.OrbitSkiaOptions!>! configure) -> Microsoft.Maui.Hosting.MauiAppBuilder!

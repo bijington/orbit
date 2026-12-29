@@ -28,7 +28,7 @@ Use Release builds on the same device, with the same window size and controls. R
 
 ## Use the settings in your game
 
-Choose **Copy C#** and paste the assignment inside your `GameScene` constructor with `Orbit.Engine` and `Microsoft.Maui.Graphics` in scope. It captures the lighting and occluder at their current positions in a 640 × 440 world. Supply your own drawing and animation, and adjust the coordinates and radii if your world has a different size.
+Choose **Copy C#** and paste the assignments inside your `GameScene` constructor with `Orbit.Engine` and `Microsoft.Maui.Graphics` in scope. It captures the lighting and occluder at their current positions in a 640 × 440 world. Supply your own drawing and animation, and adjust the coordinates and radii if your world has a different size.
 
 For pointer input, pass the view-local touch position to `view.TryGetWorldPoint(point, out var world)`. Ignore a false result, including touches in the letterbox margins. See [PlaygroundPage.cs](PlaygroundPage.cs) for drag handling.
 
@@ -39,7 +39,7 @@ view.WorldRendererFactory = SkiaBuilderExtensions.CreateSkiaRenderer(useGpu: tru
 view.Invalidate();
 ```
 
-Pass `false` for Skia CPU or assign `null` to the factory to return to MAUI Graphics. For an app-wide Skia default, register `.UseOrbitSkia(useGpu: true)` on the app builder.
+Pass `false` for Skia CPU or call `view.UseMauiGraphics()` to stay on native MAUI across loads. Call `view.UseDefaultRenderer()` to inherit the app default again. For an app-wide Skia default, register `.UseOrbitSkia(useGpu: true)` on the app builder.
 
 ## Run both presets unattended
 
@@ -51,7 +51,7 @@ To validate local packages, supply both the version and the folder containing th
 
 ```sh
 dotnet build games/LightingPlayground -f net11.0-ios -r iossimulator-arm64 -c Release \
-  -p:OrbitBenchmark=true -p:OrbitPreviewVersion=0.3.0-preview.1 \
+  -p:OrbitBenchmark=true -p:OrbitPreviewVersion=0.3.0-preview.2 \
   -p:RestoreAdditionalProjectSources="$PWD/preview"
 xcrun simctl install booted games/LightingPlayground/bin/Release/net11.0-ios/iossimulator-arm64/LightingPlayground.app
 xcrun simctl launch booted com.tinysoft.orbit.playground

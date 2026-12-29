@@ -1,4 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Maui;
 using Microsoft.Maui.Graphics;
+using Orbit.Engine;
 using NUnit.Framework;
 using Platformer.GameScenes;
 using System.Numerics;
@@ -7,6 +10,18 @@ namespace Platformer.Tests;
 
 public class LightingDemoTests
 {
+    private sealed class TestRoom : GameScene { }
+
+    private static void Tap(LightingDemo demo, PointF touch, SizeF size)
+    {
+        using var services = new ServiceCollection().AddTransient<TestRoom>().BuildServiceProvider();
+        using var manager = new GameSceneManager(null, services.GetRequiredService<IServiceScopeFactory>());
+        var view = new GameSceneView();
+        manager.LoadScene<TestRoom>(view).LogicalSize = LightingDemo.WorldSize;
+        ((IView)view).Arrange(new Rect(0, 0, size.Width, size.Height));
+        if (view.TryGetWorldPoint(touch, out var point)) demo.MoveNearestLamp(point.X);
+    }
+
     [Test]
     public void ModesReuseTheSceneAndRestoreNormal()
     {
@@ -38,7 +53,7 @@ public class LightingDemoTests
     public void TouchMovesTheLightAndBulbTogether(int w, int h, int x, int y, int expected)
     {
         var demo = new LightingDemo();
-        demo.MoveNearestLamp(new PointF(x, y), new SizeF(w, h));
+        Tap(demo, new PointF(x, y), new SizeF(w, h));
         var center = demo.Lighting.PointLights[0].Position;
         Assert.That(center, Is.EqualTo(new PointF(expected, 144)));
         Assert.That(demo.Lighting.EmissiveRegions[0].Bounds.Center, Is.EqualTo(center));
@@ -50,9 +65,9 @@ public class LightingDemoTests
     {
         var demo = new LightingDemo();
         var view = new SizeF(800, 600);
-        demo.MoveNearestLamp(new PointF(750, 30), view);
+        Tap(demo, new PointF(750, 30), view);
         Assert.That(demo.Lighting.PointLights[1].Position.X, Is.EqualTo(448));
-        demo.MoveNearestLamp(new PointF(799, 300), view);
+        Tap(demo, new PointF(799, 300), view);
         Assert.That(demo.Lighting.PointLights[1].Position.X, Is.EqualTo(612));
     }
 }
