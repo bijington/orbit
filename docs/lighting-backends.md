@@ -49,7 +49,7 @@ Orbit can opt into a SkiaSharp world canvas at build time. For example, on Mac C
 dotnet build games/Orbit/Orbit/Orbit.csproj -f net11.0-maccatalyst -p:OrbitRenderer=Skia
 ```
 
-Omit the property to use the default. The same option applies to the Android, iOS and Windows targets.
+Omit the property to use the default. Skia builds write to a separate `Skia` directory under the build configuration so native libraries cannot carry over to a default app bundle. The same option applies to the Android, iOS and Windows targets.
 The Orbit sample keeps input, menus and HUD on MAUI. Its scenes still call the same
 `ICanvas` methods. The [Skia renderer](../games/Orbit/Orbit/SkiaWorldRenderer.cs)
 caches decoded copies of immutable sprites and draws directly into the platform
