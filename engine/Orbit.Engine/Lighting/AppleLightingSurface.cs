@@ -7,16 +7,26 @@ namespace Orbit.Engine;
 
 internal sealed class PlatformLightingSurface : IDisposable
 {
-    private readonly CGBitmapContext context;
-    private readonly byte[] pixels;
+    private CGBitmapContext context;
+    private byte[] pixels;
     private readonly IWorldRenderer renderer;
-    private readonly LightingPipeline compositor;
+    private LightingPipeline compositor;
+    private readonly Func<LightingSurfaceInfo, ILightingBackend> lightingFactory;
 
     public PlatformLightingSurface(PlatformCanvas canvas, int width, int height,
         Func<LightingSurfaceInfo, ILightingBackend> factory, Func<LightingSurfaceInfo, IWorldRenderer> renderFactory)
     {
         Width = width;
         Height = height;
+        lightingFactory = factory;
+        renderer = renderFactory?.Invoke(new(width, height, LightingPixelFormat.Rgba8888));
+    }
+
+    // Direct Metal presentation needs no pinned CPU frame or bitmap context.
+    private void EnsureBitmap()
+    {
+        if (context != null) return;
+        int width = Width, height = Height;
         pixels = GC.AllocateArray<byte>(checked(width * height * 4), pinned: true);
         using var colorSpace = CGColorSpace.CreateSrgb();
         context = new CGBitmapContext(pixels, width, height, 8, width * 4, colorSpace,
@@ -24,9 +34,7 @@ internal sealed class PlatformLightingSurface : IDisposable
         context.TranslateCTM(0, height);
         context.ScaleCTM(1, -1);
         context.InterpolationQuality = CGInterpolationQuality.None;
-        var info = new LightingSurfaceInfo(width, height, LightingPixelFormat.Rgba8888);
-        renderer = renderFactory?.Invoke(info);
-        compositor = new LightingPipeline(info, factory);
+        compositor = new LightingPipeline(new(width, height, LightingPixelFormat.Rgba8888), lightingFactory);
     }
 
     public int Width { get; }
@@ -38,12 +46,17 @@ internal sealed class PlatformLightingSurface : IDisposable
     public bool Matches(PlatformCanvas canvas, LightingViewport size) =>
         Width == size.Width && Height == size.Height;
 
-    public void Draw(GameScene scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
+    public void Draw(GameSceneView view, GameScene scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
     {
         var target = canvas.Context;
+        var frame = renderer is IFrameRenderer gpu
+            ? gpu.Render(view, scene, lighting, destination, pixels)
+            : FrameResult.Fallback;
+        if (frame == FrameResult.Presented) return;
+        EnsureBitmap();
         if (renderer != null)
         {
-            renderer.Draw(scene, pixels);
+            if (frame == FrameResult.Fallback) renderer.Draw(scene, pixels);
         }
         else
         {
@@ -64,7 +77,7 @@ internal sealed class PlatformLightingSurface : IDisposable
 
             context.Flush();
         }
-        compositor.Apply(pixels, lighting);
+        if (frame != FrameResult.Composited) compositor.Apply(pixels, lighting);
         using var image = context.ToImage();
         target.SaveState();
         try
@@ -83,8 +96,8 @@ internal sealed class PlatformLightingSurface : IDisposable
     public void Dispose()
     {
         renderer?.Dispose();
-        compositor.Dispose();
-        context.Dispose();
+        compositor?.Dispose();
+        context?.Dispose();
     }
 }
 #endif

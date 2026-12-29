@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Orbit.Engine.Skia/Orbit.Engine.Skia.csproj" />
     <ProjectReference Include="..\Orbit.Engine\Orbit.Engine.csproj" />
   </ItemGroup>
 </Project>

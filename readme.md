@@ -46,6 +46,7 @@ builder.UseMauiApp<App>()
 ```
 
 The scene manager applies this to XAML and C# views when loading scenes.
+Use `.UseOrbitSkia(useGpu: true)` to request GPU drawing and lighting with CPU fallback.
 An existing per-view renderer takes precedence. Scenes keep using `ICanvas`
 and the lighting pass is configured independently.
 

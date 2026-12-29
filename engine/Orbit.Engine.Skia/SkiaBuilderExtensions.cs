@@ -10,10 +10,13 @@ public static class SkiaBuilderExtensions
     /// Select SkiaSharp for worlds loaded by the Orbit scene manager.
     /// Existing per-view factories take precedence. Lighting and HUD rendering are unchanged.
     /// </summary>
-    public static MauiAppBuilder UseOrbitSkia(this MauiAppBuilder builder)
+    public static MauiAppBuilder UseOrbitSkia(this MauiAppBuilder builder) => builder.UseOrbitSkia(false);
+
+    /// <summary>Request GPU world rendering and lighting with CPU fallback.</summary>
+    public static MauiAppBuilder UseOrbitSkia(this MauiAppBuilder builder, bool useGpu)
     {
         builder.Services.TryAddSingleton<Func<LightingSurfaceInfo, IWorldRenderer>>(
-            static info => new SkiaWorldRenderer(info));
+            info => useGpu ? new GpuRenderer(info) : new SkiaWorldRenderer(info));
         return builder;
     }
 }

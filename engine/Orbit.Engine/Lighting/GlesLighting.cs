@@ -9,32 +9,19 @@ namespace Orbit.Engine;
 // the same row order, so the shader can interpret row zero as the top of the world.
 internal sealed unsafe class GlesLighting : ILightingBackend
 {
-    private const int None = 0x3038, OpenGlesApi = 0x30A0, Draw = 0x3059, Read = 0x305A;
     private const int Texture2D = 0x0DE1, UniformBuffer = 0x8A11, Rgba = 0x1908, UnsignedByte = 0x1401;
     private readonly LightingParameters inputs = new();
     private readonly int width, height;
-    private readonly nint display;
-    private nint surface, context;
+    private readonly EglContext egl;
 
     internal GlesLighting(LightingSurfaceInfo info)
     {
         width = info.Width;
         height = info.Height;
-        display = eglGetDisplay(0);
-        CheckEgl(display != 0 && eglInitialize(display, 0, 0) != 0);
+        egl = new EglContext(width, height);
         try
         {
-            // PBUFFER_BIT, OPENGL_ES3_BIT, 8 bits each of red, green, blue, alpha.
-            int* configAttrs = stackalloc int[] { 0x3033, 1, 0x3040, 0x40, 0x3024, 8,
-                0x3023, 8, 0x3022, 8, 0x3021, 8, None };
-            CheckEgl(eglChooseConfig(display, configAttrs, out var config, 1, out int count) != 0 && count == 1);
-            int* size = stackalloc int[] { 0x3057, width, 0x3056, height, None };
-            surface = eglCreatePbufferSurface(display, config, size);
-            CheckEgl(surface != 0);
-            using var previous = new PreviousContext(display);
-            int* version = stackalloc int[] { 0x3098, 3, None };
-            context = eglCreateContext(display, config, 0, version);
-            CheckEgl(context != 0 && eglMakeCurrent(display, surface, surface, context) != 0);
+            using var previous = egl.Enter();
             Initialize(info.Format);
         }
         catch
@@ -98,8 +85,7 @@ internal sealed unsafe class GlesLighting : ILightingBackend
         int count = inputs.Pack(lighting, width, height);
         if (count == 0) return false;
 
-        using var previous = new PreviousContext(display);
-        CheckEgl(eglMakeCurrent(display, surface, surface, context) != 0);
+        using var previous = egl.Enter();
         fixed (float* data = inputs.Values)
             glBufferSubData(UniformBuffer, 0, count * sizeof(float), data);
         fixed (byte* pixels = source)
@@ -111,46 +97,12 @@ internal sealed unsafe class GlesLighting : ILightingBackend
         return true;
     }
 
-    private static void CheckEgl(bool ok)
-    {
-        if (!ok) throw new InvalidOperationException($"EGL error 0x{eglGetError():X}");
-    }
-
     private static void CheckGl()
     {
         int error = glGetError();
         if (error != 0) throw new InvalidOperationException($"OpenGL ES error 0x{error:X}");
     }
 
-    private readonly ref struct PreviousContext
-    {
-        private readonly nint display, draw, read, context;
-        private readonly int api;
-
-        internal PreviousContext(nint fallback)
-        {
-            api = eglQueryAPI();
-            CheckEgl(eglBindAPI(OpenGlesApi) != 0);
-            context = eglGetCurrentContext();
-            display = context == 0 ? fallback : eglGetCurrentDisplay();
-            draw = eglGetCurrentSurface(Draw);
-            read = eglGetCurrentSurface(Read);
-        }
-
-        public void Dispose()
-        {
-            int restored = eglMakeCurrent(display, draw, read, context);
-            CheckEgl(eglBindAPI(api) != 0 && restored != 0);
-        }
-    }
-
-    public void Dispose()
-    {
-        // All GL objects belong to this unshared context. The EGL display may
-        // also belong to the host, so never terminate it here.
-        if (context != 0) eglDestroyContext(display, context);
-        if (surface != 0) eglDestroySurface(display, surface);
-        context = surface = 0;
-    }
+    public void Dispose() => egl.Dispose();
 }
 #endif
