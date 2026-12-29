@@ -39,3 +39,26 @@ Run `dotnet test engine/Orbit.Engine.Tests -c Release` to exercise backend lifet
 The macOS ARM64 test run used local ANGLE libraries. Both RGBA and BGRA tests compared a 97 × 67 alpha ramp against CPU lighting with overlapping disks, directional and point lights, emissive rectangles, and a second frame with moved and disabled sources. The tests require exact alpha and at most one level of RGB deviation per channel.
 
 The Android app and iOS simulator builds check compilation. The Windows engine cross-build skips PRI generation. Android device rendering, packaged Windows ANGLE loading, Windows presentation and physical iOS playback still need native checks. On each host, try the two Platformer lamps, move one, toggle lighting, resize or rotate, and check for fallback logs and color or orientation differences.
+
+## O13 world renderer selection
+
+The default game uses the native MAUI Graphics canvas and ships without SkiaSharp.
+Orbit can opt into a SkiaSharp world canvas at build time. For example, on Mac Catalyst run
+
+```sh
+dotnet build games/Orbit/Orbit/Orbit.csproj -f net11.0-maccatalyst -p:OrbitRenderer=Skia
+```
+
+Omit the property to use the default. The same option applies to the Android, iOS and Windows targets.
+The Orbit sample keeps input, menus and HUD on MAUI. Its scenes still call the same
+`ICanvas` methods. The [Skia renderer](../games/Orbit/Orbit/SkiaWorldRenderer.cs)
+caches decoded copies of immutable sprites and draws directly into the platform
+surface's CPU buffer. The lighting switch controls the subsequent pass independently.
+The GPU timings in the [O12 experiment](skia-prototype.md) do not describe this path.
+
+Other games can set `GameSceneView.WorldRendererFactory` on the UI thread to supply
+a new [IWorldRenderer](../engine/Orbit.Engine/IWorldRenderer.cs) per surface.
+Return the view to native drawing by setting the factory to null. The view releases
+the renderer when the surface changes, the scene changes or the view unloads.
+This applies to GameScene subclasses with or without lighting. Unsupported canvases
+and dimensions outside the surface limits use the existing MAUI fallback.

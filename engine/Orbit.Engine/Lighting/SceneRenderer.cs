@@ -4,17 +4,20 @@ using Microsoft.Maui.Graphics.Platform;
 
 namespace Orbit.Engine;
 
-internal sealed class SceneRenderer(GameSceneView view, IGameScene scene) : IDrawable, IDisposable
+internal sealed class SceneRenderer(GameSceneView view, GameScene world) : IDrawable, IDisposable
 {
 #if MACCATALYST || IOS || ANDROID || WINDOWS
     private PlatformLightingSurface surface;
 #endif
+    private static readonly SceneLighting Unlit = new() { Enabled = false };
+
     public LightingStatus Status { get; private set; }
 
     public void Draw(ICanvas canvas, RectF dirtyRect)
     {
-        if (scene is not GameScene { Lighting: { } lighting } world ||
-            (!lighting.Enabled && lighting.LogicalSize is null))
+        IDrawable scene = world;
+        var lighting = world.Lighting ?? Unlit;
+        if (!lighting.Enabled && lighting.LogicalSize is null && view.WorldRendererFactory == null)
         {
             Dispose();
             scene.Draw(canvas, dirtyRect);
@@ -34,7 +37,7 @@ internal sealed class SceneRenderer(GameSceneView view, IGameScene scene) : IDra
         var destination = viewport.Destination;
 #if MACCATALYST || IOS || ANDROID || WINDOWS
         // Bound the backing bitmap to 32 MiB and limit row scratch storage.
-        if (lighting.Enabled && canvas is PlatformCanvas target
+        if ((lighting.Enabled || view.WorldRendererFactory != null) && canvas is PlatformCanvas target
             && viewport.Width <= 16384 && viewport.Height <= 16384
             && viewport.Width * viewport.Height <= 8 * 1024 * 1024
             && PlatformLightingSurface.Supports(target, viewport))
@@ -42,11 +45,11 @@ internal sealed class SceneRenderer(GameSceneView view, IGameScene scene) : IDra
             if (surface == null || !surface.Matches(target, viewport))
             {
                 Dispose();
-                surface = new PlatformLightingSurface(target, viewport.Width, viewport.Height, view.LightingBackendFactory);
+                surface = new PlatformLightingSurface(target, viewport.Width, viewport.Height, view.LightingBackendFactory, view.WorldRendererFactory);
             }
 
             surface.Draw(world, lighting, target, destination);
-            Status = LightingStatus.Active;
+            Status = lighting.Enabled ? LightingStatus.Active : LightingStatus.Inactive;
             return;
         }
 #endif

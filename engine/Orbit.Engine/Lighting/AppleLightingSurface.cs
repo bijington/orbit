@@ -9,10 +9,11 @@ internal sealed class PlatformLightingSurface : IDisposable
 {
     private readonly CGBitmapContext context;
     private readonly byte[] pixels;
+    private readonly IWorldRenderer renderer;
     private readonly LightingPipeline compositor;
 
     public PlatformLightingSurface(PlatformCanvas canvas, int width, int height,
-        Func<LightingSurfaceInfo, ILightingBackend> factory)
+        Func<LightingSurfaceInfo, ILightingBackend> factory, Func<LightingSurfaceInfo, IWorldRenderer> renderFactory)
     {
         Width = width;
         Height = height;
@@ -23,7 +24,9 @@ internal sealed class PlatformLightingSurface : IDisposable
         context.TranslateCTM(0, height);
         context.ScaleCTM(1, -1);
         context.InterpolationQuality = CGInterpolationQuality.None;
-        compositor = new LightingPipeline(new(width, height, LightingPixelFormat.Rgba8888), factory);
+        var info = new LightingSurfaceInfo(width, height, LightingPixelFormat.Rgba8888);
+        renderer = renderFactory?.Invoke(info);
+        compositor = new LightingPipeline(info, factory);
     }
 
     public int Width { get; }
@@ -38,22 +41,29 @@ internal sealed class PlatformLightingSurface : IDisposable
     public void Draw(GameScene scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
     {
         var target = canvas.Context;
-        context.SaveState();
-        UIGraphics.PushContext(context);
-        try
+        if (renderer != null)
         {
-            context.ClearRect(new CGRect(0, 0, Width, Height));
-            using var colorSpace = CGColorSpace.CreateSrgb();
-            using var world = new PlatformCanvas(() => colorSpace) { Context = context };
-            scene.Render(world, new RectF(0, 0, Width, Height));
+            renderer.Draw(scene, pixels);
         }
-        finally
+        else
         {
-            UIGraphics.PopContext();
-            context.RestoreState();
-        }
+            context.SaveState();
+            UIGraphics.PushContext(context);
+            try
+            {
+                context.ClearRect(new CGRect(0, 0, Width, Height));
+                using var colorSpace = CGColorSpace.CreateSrgb();
+                using var world = new PlatformCanvas(() => colorSpace) { Context = context };
+                scene.Render(world, new RectF(0, 0, Width, Height));
+            }
+            finally
+            {
+                UIGraphics.PopContext();
+                context.RestoreState();
+            }
 
-        context.Flush();
+            context.Flush();
+        }
         compositor.Apply(pixels, lighting);
         using var image = context.ToImage();
         target.SaveState();
@@ -72,6 +82,7 @@ internal sealed class PlatformLightingSurface : IDisposable
 
     public void Dispose()
     {
+        renderer?.Dispose();
         compositor.Dispose();
         context.Dispose();
     }
