@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Orbit.Engine;
 
 /// <summary>Parallel rays of constant intensity throughout the world.</summary>
-public sealed class DirectionalLight : LightSource
+public sealed class DirectionalLight : DirectLight
 {
     /// <summary>Creates a light pointing along the path its rays travel.</summary>
     public DirectionalLight(Vector2 direction) => Direction = direction;
@@ -23,7 +23,4 @@ public sealed class DirectionalLight : LightSource
             field = new Vector2((float)(value.X / length), (float)(value.Y / length));
         }
     }
-
-    /// <summary>Whether circular blockers cast shadows from this light.</summary>
-    public bool CastsShadows { get; set; } = true;
 }

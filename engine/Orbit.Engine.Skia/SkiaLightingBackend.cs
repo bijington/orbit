@@ -88,7 +88,7 @@ sealed class SkiaLightingBackend : ILightingBackend
     {
         if (!scene.Enabled) return false;
         Array.Clear(slots);
-        if (!Color(0, scene.Ambient, false)) return false;
+        if (!Color(0, scene.Ambient, 0)) return false;
         int disks = 0, suns = 0, lamps = 0, glows = 0;
         for (int i = 0; i < scene.Occluders.Count; i++)
         {
@@ -101,7 +101,7 @@ sealed class SkiaLightingBackend : ILightingBackend
         {
             var sun = scene.DirectionalLights[i];
             if (!sun.Enabled) continue;
-            if (suns == 4 || !Color(7 + 2 * suns, sun, sun.CastsShadows)) return false;
+            if (suns == 4 || !Color(7 + 2 * suns, sun, ShadowShader.Pack(sun))) return false;
             Set(6 + 2 * suns++, sun.Direction.X, sun.Direction.Y, 0, 0);
         }
         for (int i = 0; i < scene.PointLights.Count; i++)
@@ -109,7 +109,7 @@ sealed class SkiaLightingBackend : ILightingBackend
             var lamp = scene.PointLights[i];
             if (!lamp.Enabled) continue;
             if (lamps == 4 || !ValidDisk(lamp.Position.X, lamp.Position.Y, lamp.Radius) ||
-                !Color(15 + 2 * lamps, lamp, lamp.CastsShadows)) return false;
+                !Color(15 + 2 * lamps, lamp, ShadowShader.Pack(lamp))) return false;
             Set(14 + 2 * lamps++, lamp.Position.X, lamp.Position.Y, lamp.Radius,
                 lamp.Falloff == LightFalloff.Quadratic ? 1 : 0);
         }
@@ -117,7 +117,7 @@ sealed class SkiaLightingBackend : ILightingBackend
         {
             var glow = scene.EmissiveRegions[i];
             if (!glow.Enabled) continue;
-            if (glows == 4 || !Color(23 + 2 * glows, glow, false)) return false;
+            if (glows == 4 || !Color(23 + 2 * glows, glow, 0)) return false;
             var b = glow.Bounds;
             Set(22 + 2 * glows++, b.Left, b.Top, b.Right, b.Bottom);
         }
@@ -128,14 +128,14 @@ sealed class SkiaLightingBackend : ILightingBackend
     private static bool ValidDisk(float x, float y, float r) =>
         Math.Abs(x) <= 1e8f && Math.Abs(y) <= 1e8f && r is >= 1e-8f and <= 1e8f;
 
-    private bool Color(int index, LightSource light, bool shadows)
+    private bool Color(int index, LightSource light, float shadows)
     {
         if (!light.Enabled) return true;
         if (light.Intensity > 1e30f) return false;
         float Linear(float c) => light.Intensity *
             (c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f));
         var color = light.Color;
-        Set(index, Linear(color.Red), Linear(color.Green), Linear(color.Blue), shadows ? 1 : 0);
+        Set(index, Linear(color.Red), Linear(color.Green), Linear(color.Blue), shadows);
         return true;
     }
 

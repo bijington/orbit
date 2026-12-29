@@ -108,7 +108,8 @@ internal sealed class MetalLighting : ILightingBackend
             return a.x * b.y - a.y * b.x;
         }
 
-        float transmission(float2 pos, float2 ray, bool shadows, constant float4* disks, uint count) {
+        """ + ShadowShader.Source + """
+        float transmission(float2 pos, float2 ray, float shadows, constant float4* disks, uint count) {
             float result = 1.0f;
             for (uint i = 0; i < count; ++i) {
                 float4 disk = disks[i];
@@ -116,16 +117,18 @@ internal sealed class MetalLighting : ILightingBackend
                 float along = dot(delta, ray);
                 if (dot(delta, delta) <= disk.z * disk.z) {
                     if (disk.w != 0) result = min(result, saturate(-along / disk.z));
-                } else if (shadows && along > 0 && abs(cross2(delta, ray)) < disk.z) {
-                    return 0.0f;
+                } else if (shadows != 0.0 && along > 0.0) {
+                    result = min(result, diskVisibility(cross2(delta, ray), disk.z, -shadows * along));
+                    if (result == 0.0) return result;
                 }
             }
             return result;
         }
 
-        bool blocked(float2 pos, float2 source, constant float4* disks, uint count) {
+        float pointVisibility(float2 pos, float2 source, float shadows, constant float4* disks, uint count) {
             float2 segment = source - pos;
             float length2 = dot(segment, segment);
+            float result = 1.0;
             for (uint i = 0; i < count; ++i) {
                 float4 disk = disks[i];
                 float2 delta = disk.xy - pos;
@@ -134,9 +137,15 @@ internal sealed class MetalLighting : ILightingBackend
                 if (dot(delta, delta) <= r2 || dot(fromSource, fromSource) <= r2) continue;
                 float along = dot(delta, segment);
                 float across = cross2(delta, segment);
-                if (along > 0 && along < length2 && across * across < r2 * length2) return true;
+                if (along <= 0.0 || along >= length2) continue;
+                if (shadows > 0.0) {
+                    if (across * across < r2 * length2) return 0.0;
+                } else {
+                    float len = sqrt(length2);
+                    result = min(result, diskVisibility(across / len, disk.z, -shadows * along / len));
+                }
             }
-            return false;
+            return result;
         }
 
         kernel void illuminate(device uchar4* pixels [[buffer(0)]],
@@ -156,15 +165,15 @@ internal sealed class MetalLighting : ILightingBackend
             uint offset = 3 + counts.x;
             for (uint i = 0; i < counts.y; ++i, offset += 2) {
                 float4 color = p[offset + 1];
-                light += color.rgb * transmission(pos, p[offset].xy, color.w != 0, disks, counts.x);
+                light += color.rgb * transmission(pos, p[offset].xy, color.w, disks, counts.x);
             }
             for (uint i = 0; i < counts.z; ++i, offset += 2) {
                 float4 lamp = p[offset];
                 float4 color = p[offset + 1];
                 float t = 1.0f - distance(lamp.xy, pos) / lamp.z;
-                if (t <= 0) continue;
-                if (color.w != 0 && blocked(pos, lamp.xy, disks, counts.x)) continue;
-                light += color.rgb * (lamp.w != 0 ? t * t : t);
+                if (t <= 0.0) continue;
+                float visibility = color.w == 0.0 ? 1.0 : pointVisibility(pos, lamp.xy, color.w, disks, counts.x);
+                light += color.rgb * visibility * (lamp.w != 0 ? t * t : t);
             }
             for (uint i = 0; i < counts.w; ++i, offset += 2) {
                 float4 bounds = p[offset];

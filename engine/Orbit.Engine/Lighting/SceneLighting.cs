@@ -113,14 +113,15 @@ public sealed class SceneLighting
         float factor = light.Attenuation(position);
         if (factor > 0 && light.CastsShadows)
         {
+            float visibility = 1;
             for (int i = 0; i < Occluders.Count; i++)
             {
                 var disk = Occluders[i];
-                if (disk.Enabled && disk.Blocks(position, light.Position))
-                {
-                    return 0;
-                }
+                if (!disk.Enabled) continue;
+                visibility = Math.Min(visibility, disk.Transmission(position, light));
+                if (visibility == 0) return 0;
             }
+            return factor * visibility;
         }
         return factor;
     }

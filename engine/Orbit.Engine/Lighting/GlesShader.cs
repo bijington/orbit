@@ -25,7 +25,8 @@ internal static class GlesShader
             return a.x * b.y - a.y * b.x;
         }
 
-        float transmission(vec2 pos, vec2 ray, bool shadows, uint count) {
+        """ + ShadowShader.Source + """
+        float transmission(vec2 pos, vec2 ray, float shadows, uint count) {
             float result = 1.0f;
             for (uint i = 0u; i < count; ++i) {
                 vec4 disk = p[3u + i];
@@ -33,16 +34,18 @@ internal static class GlesShader
                 float along = dot(delta, ray);
                 if (dot(delta, delta) <= disk.z * disk.z) {
                     if (disk.w != 0.0) result = min(result, clamp(-along / disk.z, 0.0, 1.0));
-                } else if (shadows && along > 0.0 && abs(cross2(delta, ray)) < disk.z) {
-                    return 0.0f;
+                } else if (shadows != 0.0 && along > 0.0) {
+                    result = min(result, diskVisibility(cross2(delta, ray), disk.z, -shadows * along));
+                    if (result == 0.0) return result;
                 }
             }
             return result;
         }
 
-        bool blocked(vec2 pos, vec2 source, uint count) {
+        float pointVisibility(vec2 pos, vec2 source, float shadows, uint count) {
             vec2 segment = source - pos;
             float length2 = dot(segment, segment);
+            float result = 1.0;
             for (uint i = 0u; i < count; ++i) {
                 vec4 disk = p[3u + i];
                 vec2 delta = disk.xy - pos;
@@ -51,9 +54,15 @@ internal static class GlesShader
                 if (dot(delta, delta) <= r2 || dot(fromSource, fromSource) <= r2) continue;
                 float along = dot(delta, segment);
                 float across = cross2(delta, segment);
-                if (along > 0.0 && along < length2 && across * across < r2 * length2) return true;
+                if (along <= 0.0 || along >= length2) continue;
+                if (shadows > 0.0) {
+                    if (across * across < r2 * length2) return 0.0;
+                } else {
+                    float len = sqrt(length2);
+                    result = min(result, diskVisibility(across / len, disk.z, -shadows * along / len));
+                }
             }
-            return false;
+            return result;
         }
 
         void main() {
@@ -70,15 +79,15 @@ internal static class GlesShader
             uint offset = 3u + counts.x;
             for (uint i = 0u; i < counts.y; ++i, offset += 2u) {
                 vec4 color = p[offset + 1u];
-                light += color.rgb * transmission(pos, p[offset].xy, color.w != 0.0, counts.x);
+                light += color.rgb * transmission(pos, p[offset].xy, color.w, counts.x);
             }
             for (uint i = 0u; i < counts.z; ++i, offset += 2u) {
                 vec4 lamp = p[offset];
                 vec4 color = p[offset + 1u];
                 float t = 1.0f - distance(lamp.xy, pos) / lamp.z;
                 if (t <= 0.0) continue;
-                if (color.w != 0.0 && blocked(pos, lamp.xy, counts.x)) continue;
-                light += color.rgb * (lamp.w != 0.0 ? t * t : t);
+                float visibility = color.w == 0.0 ? 1.0 : pointVisibility(pos, lamp.xy, color.w, counts.x);
+                light += color.rgb * visibility * (lamp.w != 0.0 ? t * t : t);
             }
             for (uint i = 0u; i < counts.w; ++i, offset += 2u) {
                 vec4 bounds = p[offset];

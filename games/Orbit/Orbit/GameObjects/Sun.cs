@@ -16,7 +16,8 @@ public class Sun : GameObject
     public DirectionalLight Light { get; } = new(Vector2.UnitX)
     {
         Color = Color.FromRgb(255, 239, 209),
-        Intensity = 1.35f
+        Intensity = 1.35f,
+        ShadowSoftness = 0.12f
     };
 
     public override void Update(double millisecondsSinceLastUpdate)

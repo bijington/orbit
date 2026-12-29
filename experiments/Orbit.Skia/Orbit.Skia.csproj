@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="../../engine/Orbit.Engine.Skia/LightingShader.cs" />
     <Compile Include="../../engine/Orbit.Engine.Skia/SkiaLightingBackend.cs" />
+    <Compile Include="../../engine/Orbit.Engine/Lighting/ShadowShader.cs" />
     <ProjectReference Include="../../engine/Orbit.Engine/Orbit.Engine.csproj" />
   </ItemGroup>
   <ItemGroup>
