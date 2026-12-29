@@ -68,9 +68,8 @@
     <PropertyGroup Condition="'$(OrbitRenderer)' == 'Skia'">
         <OutputPath>bin/$(Configuration)/Skia/</OutputPath>
         <DefineConstants>$(DefineConstants);ORBIT_SKIA</DefineConstants>
-        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
     <ItemGroup Condition="'$(OrbitRenderer)' == 'Skia'">
-        <PackageReference Include="Microsoft.Maui.Graphics.Skia" Version="$(MauiVersion)" />
+        <ProjectReference Include="../../../engine/Orbit.Engine.Skia/Orbit.Engine.Skia.csproj" />
     </ItemGroup>
 </Project>

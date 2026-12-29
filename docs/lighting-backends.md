@@ -40,10 +40,16 @@ The macOS ARM64 test run used local ANGLE libraries. Both RGBA and BGRA tests co
 
 The Android app and iOS simulator builds check compilation. The Windows engine cross-build skips PRI generation. Android device rendering, packaged Windows ANGLE loading, Windows presentation and physical iOS playback still need native checks. On each host, try the two Platformer lamps, move one, toggle lighting, resize or rotate, and check for fallback logs and color or orientation differences.
 
-## O13 world renderer selection
+## World renderer selection
 
 The default game uses the native MAUI Graphics canvas and ships without SkiaSharp.
-Orbit can opt into a SkiaSharp world canvas at build time. For example, on Mac Catalyst run
+For a game using NuGet, add [Bijington.Orbit.Engine.Skia](../engine/Orbit.Engine.Skia/README.md)
+and call `builder.UseOrbitEngine().UseOrbitSkia();` with `using Orbit.Engine;`.
+The registration belongs to the app's service provider. Installing the package
+alone leaves native drawing selected. A factory already set on a view wins.
+
+The Orbit sample uses a build flag to include the optional project and startup
+call together. Consumers do not need this flag. For example, on Mac Catalyst run
 
 ```sh
 dotnet build games/Orbit/Orbit/Orbit.csproj -f net11.0-maccatalyst -p:OrbitRenderer=Skia
@@ -51,14 +57,14 @@ dotnet build games/Orbit/Orbit/Orbit.csproj -f net11.0-maccatalyst -p:OrbitRende
 
 Omit the property to use the default. Skia builds write to a separate `Skia` directory under the build configuration so native libraries cannot carry over to a default app bundle. The same option applies to the Android, iOS and Windows targets.
 The Orbit sample keeps input, menus and HUD on MAUI. Its scenes still call the same
-`ICanvas` methods. The [Skia renderer](../games/Orbit/Orbit/SkiaWorldRenderer.cs)
+`ICanvas` methods. The [Skia renderer](../engine/Orbit.Engine.Skia/SkiaWorldRenderer.cs)
 caches decoded copies of immutable sprites and draws directly into the platform
 surface's CPU buffer. The lighting switch controls the subsequent pass independently.
 The GPU timings in the [O12 experiment](skia-prototype.md) do not describe this path.
 
 Other games can set `GameSceneView.WorldRendererFactory` on the UI thread to supply
 a new [IWorldRenderer](../engine/Orbit.Engine/IWorldRenderer.cs) per surface.
-Return the view to native drawing by setting the factory to null. The view releases
+Setting the factory to null restores native drawing until the scene manager next loads a scene with an app-wide renderer. The view releases
 the renderer when the surface changes, the scene changes or the view unloads.
 This applies to GameScene subclasses with or without lighting. Unsupported canvases
 and dimensions outside the surface limits use the existing MAUI fallback.

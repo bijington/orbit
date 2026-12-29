@@ -1,10 +1,9 @@
-#if ORBIT_SKIA
+using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Graphics.Skia;
-using Orbit.Engine;
 using SkiaSharp;
 using IImage = Microsoft.Maui.Graphics.IImage;
 
-namespace Orbit;
+namespace Orbit.Engine.Skia;
 
 internal sealed class SkiaWorldRenderer(LightingSurfaceInfo info) : IWorldRenderer
 {
@@ -48,4 +47,3 @@ internal sealed class SkiaWorldRenderer(LightingSurfaceInfo info) : IWorldRender
         images.Clear();
     }
 }
-#endif

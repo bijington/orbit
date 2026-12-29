@@ -32,6 +32,23 @@ builder
 
 Currently this just registers the `GameSceneManager` provided by the framework as a **singleton**. In the majority of scenarios this should be fine, if you ever need multiple instances (perhaps you want 2 scenes running side-by-side in a couch based co-op mode) then you will likely need to register this as `AddTransient` manually yourself and don't call `UseOrbitEngine`.
 
+### Optional SkiaSharp rendering
+
+MAUI Graphics is the default. To render game worlds with SkiaSharp, install
+`Bijington.Orbit.Engine.Skia` and add one call during startup.
+
+```csharp
+using Orbit.Engine;
+
+builder.UseMauiApp<App>()
+       .UseOrbitEngine()
+       .UseOrbitSkia();
+```
+
+The scene manager applies this to XAML and C# views when loading scenes.
+An existing per-view renderer takes precedence. Scenes keep using `ICanvas`
+and the lighting pass is configured independently.
+
 ### Creating your first `GameScene`
 
 A `GameScene` represents a screen in your game and its associated state. This is typically your home screen, actual game screen or even individual levels.

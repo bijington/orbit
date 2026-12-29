@@ -13,7 +13,10 @@ public static class MauiProgram
         var builder = MauiApp.CreateBuilder();
         builder
             .UseMauiApp<App>()
-            .UseOrbitEngine() // Register the engine
+            .UseOrbitEngine()
+#if ORBIT_SKIA
+            .UseOrbitSkia()
+#endif
             .ConfigureFonts(fonts =>
             {
                 fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");

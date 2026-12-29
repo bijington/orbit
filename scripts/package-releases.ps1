@@ -14,7 +14,7 @@ if ($Version -like "v*") {
     $ProjectFilter = "Orbit.Input.csproj"
 } elseif ($Version -like "engine*") {
     $Version = $Version.Substring(6)
-    $ProjectFilter = "Orbit.Engine.csproj"
+    $ProjectFilter = "Orbit.Engine*.csproj"
 }
 
 $ErrorActionPreference = 'Stop'

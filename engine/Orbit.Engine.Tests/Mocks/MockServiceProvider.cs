@@ -18,6 +18,6 @@ public class MockServiceProvider : IServiceProvider
 
     public object? GetService(Type serviceType)
     {
-        return this.providers[serviceType].Invoke();
+        return providers.TryGetValue(serviceType, out var factory) ? factory() : null;
     }
 }
