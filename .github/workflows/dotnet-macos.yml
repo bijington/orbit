@@ -16,9 +16,13 @@ jobs:
       with:
         fetch-depth: 0
     - name: Setup .NET
-      uses: actions/setup-dotnet@v2
+      uses: actions/setup-dotnet@v4
       with:
-        dotnet-version: 9.0.x
+        dotnet-version: 11.0.x
+    - uses: actions/setup-java@v4
+      with:
+        distribution: microsoft
+        java-version: '21'
     - name: workload install
       run: dotnet workload install maui
     - name: Restore dependencies - engine
