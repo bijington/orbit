@@ -31,9 +31,8 @@ public abstract class GameObjectContainer : IGameObjectContainer, IRender, IUpda
     {
         ArgumentNullException.ThrowIfNull(gameObject);
 
-        gameObjects.Remove(gameObject);
-
-        OnGameObjectRemoved(gameObject);
+        if (gameObjects.Remove(gameObject))
+            OnGameObjectRemoved(gameObject);
     }
 
     /// <summary>

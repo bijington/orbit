@@ -46,9 +46,15 @@ public abstract class GameScene : GameObjectContainer, IGameScene
     /// <inheritdoc />
     protected override void OnGameObjectAdded(GameObject gameObject)
     {
-        base.OnGameObjectAdded(gameObject);
-
         gameObject.CurrentScene = this;
+        base.OnGameObjectAdded(gameObject);
+    }
+
+    /// <inheritdoc />
+    protected override void OnGameObjectRemoved(GameObject gameObject)
+    {
+        try { base.OnGameObjectRemoved(gameObject); }
+        finally { gameObject.CurrentScene = null; }
     }
 
     /// <inheritdoc />

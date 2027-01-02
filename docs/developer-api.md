@@ -65,7 +65,7 @@ Call `GameRegistration.Register(builder)` before building your MAUI app. Resolve
 
 ## Select the renderer
 
-MAUI Graphics remains the default. To opt into Skia, reference the Skia package and call `builder.UseOrbitSkia(options => options.UseGpu = true)` during startup. The existing parameterless and Boolean overloads still work. The first registered factory wins. GPU requests can fall back to CPU.
+MAUI Graphics remains the default. To opt into Skia, reference the Skia package and call `builder.UseOrbitSkia(options => options.UseGpu = true)` during startup. The existing parameterless and Boolean overloads still work. The first registered factory wins. GPU requests can fall back to CPU. A custom LightingBackendFactory requires CPU-accessible pixels and bypasses GPU world rendering.
 
 | Intent | Call |
 | --- | --- |
@@ -79,3 +79,5 @@ Assigning null to `WorldRendererFactory` now persists as a native override. Use 
 ## Maintaining the public contracts
 
 Build the shared `net11.0` target or run `dotnet test engine/Orbit.Engine.Tests -c Release`. The Microsoft public API analyzer checks both libraries against their O21 reference signatures, including nullable annotations. Add intentional new signatures to the relevant `PublicAPI.Unshipped.txt`. Review removals and signature changes for consumer impact. At release, merge approved changes into `PublicAPI.Shipped.txt`. The baseline starts at O21 and does not guarantee binary compatibility with older previews.
+
+Objects can read CurrentScene during OnAdded and OnRemoved. Removing a subtree clears its scene after OnRemoved completes. Remove an object from its old parent before attaching it to a new parent.
