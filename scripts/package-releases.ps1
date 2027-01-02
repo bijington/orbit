@@ -20,7 +20,7 @@ if ($Version -like "v*") {
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $projects = @(Get-ChildItem -Path $Directory -Recurse -Filter $ProjectFilter -File |
-    Where-Object { $_.Name -in 'Orbit.Engine.csproj', 'Orbit.Input.csproj' })
+    Where-Object { $_.Name -in 'Orbit.Engine.csproj', 'Orbit.Engine.Skia.csproj', 'Orbit.Input.csproj' })
 if (!$projects.Count) { throw "No release projects found in $Directory" }
 if ($ListOnly) { $projects.Name; return }
 
