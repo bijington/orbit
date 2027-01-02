@@ -108,6 +108,8 @@ public class GameSceneManager : IGameSceneManager, IDisposable
         this.gameSceneView = gameSceneView;
         gameSceneView.Loaded += OnLoaded;
         gameSceneView.Unloaded += OnUnloaded;
+        gameSceneView.WorldRendererFactory ??= serviceScope.ServiceProvider
+            .GetService<Func<LightingSurfaceInfo, IWorldRenderer>>();
         gameSceneView.Scene = gameScene;
 
         State = GameState.Loaded;
