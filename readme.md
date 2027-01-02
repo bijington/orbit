@@ -27,10 +27,15 @@ The first step is to register the game engine in your `MauiProgram.cs` file usin
 ```csharp
 builder
     .UseMauiApp<App>()
-    .UseOrbitEngine()
+    .UseOrbitEngine();
+
+builder.Services.AddTransient<MainScene>();
+builder.Services.AddTransient<MyPage>();
 ```
 
-Currently this just registers the `GameSceneManager` provided by the framework as a **singleton**. In the majority of scenarios this should be fine, if you ever need multiple instances (perhaps you want 2 scenes running side-by-side in a couch based co-op mode) then you will likely need to register this as `AddTransient` manually yourself and don't call `UseOrbitEngine`.
+Register each scene before loading it. Orbit creates a dependency injection scope for each load and owns its lifetime. Use transient or scoped scenes. The default singleton manager controls one active view. For independent simultaneous games, register a separate manager per host.
+
+**Upgrading an existing game?** See the [O21 migration guide](docs/developer-api.md) for changes to scene loading, renderer overrides and world sizing.
 
 ### Optional SkiaSharp rendering
 
@@ -43,10 +48,13 @@ using Orbit.Engine;
 builder.UseMauiApp<App>()
        .UseOrbitEngine()
        .UseOrbitSkia();
+
+builder.Services.AddTransient<MainScene>();
+builder.Services.AddTransient<MyPage>();
 ```
 
 The scene manager applies this to XAML and C# views when loading scenes.
-Use `.UseOrbitSkia(useGpu: true)` to request GPU drawing and lighting with CPU fallback.
+Use `.UseOrbitSkia(options => options.UseGpu = true)` or `.UseOrbitSkia(useGpu: true)` to request GPU drawing and lighting with CPU fallback.
 An existing per-view renderer takes precedence. Scenes keep using `ICanvas`
 and the lighting pass is configured independently.
 
@@ -61,7 +69,8 @@ public class MainScene : GameScene
 {
     public MainScene()
     {
-        // Call Add(..) to add GameObjects to your scene.
+        LogicalSize = new SizeF(640, 360);
+        // Call Add(...) to add game objects.
     }
 
     public override void Render(ICanvas canvas, RectF dimensions)
@@ -115,43 +124,28 @@ To render the `GameSceneView` in XAML first add the namespace:
 xmlns:engine="clr-namespace:Orbit.Engine;assembly=Orbit.Engine"
 ```
 
-Then add the view itself as part of the content of your page:
+Then add the view to the page layout.
 
 ```xaml
 <engine:GameSceneView x:Name="GameView" />
 ```
 
-**NOTE:** the GameSceneView inherits from [Microsoft.Maui.Graphics.GraphicsView](https://docs.microsoft.com/dotnet/maui/user-interface/graphics/) which gives a fair amount of touch based interaction should you need to. *Orbit will eventually provide an encapsulated way of tracking user based touch/click interaction.*
-
-#### C#
-
-It is also possible to build your page with just C#. First add the following using:
-
-```csharp
-using Orbit.Engine;
-```
-
-Then add the view itself as part of the content of your page:
-
-```csharp
-public MyPage()
-{
-    Content = new GameSceneView();
-}
-```
-
 ### Loading a scene
 
-Once you have added your `GameSceneView` you need to use the `IGameSceneManager` implementation to call `LoadScene`.
+Resolve the page through dependency injection. For a C# page, create the view in the constructor. For XAML, call `InitializeComponent()` and pass the named `GameView` instead.
 
 ```csharp
-public MyPage(IGameSceneManager gameSceneManager)
+public sealed class MyPage : ContentPage
 {
-    gameSceneManager.LoadScene<MainScene>(GameView);
+    public MyPage(IGameSceneManager manager)
+    {
+        var view = new GameSceneView();
+        Content = view;
+        manager.FrameRate = 60;
+        var scene = manager.LoadScene<MainScene>(view);
+        manager.Start();
+    }
 }
 ```
 
-This will leave the scene in the `Loaded` state, in order to actually start the game you will need to call `gameSceneManager.Start()`.
-
-> **Note**
-> The lifetime of dependencies are scoped per call to `LoadScene` therefore if you register implementations as `AddScoped` with the `MauiAppBuilder` then you will get a new instance each time `LoadScene` is called. This works particularly well when you need a single instance for the life of a scene.
+Loading puts the manager in the `Loaded` state. Call `Start()` to begin updates. A failed dependency lookup leaves the current scene and clock intact. After a successful transition, release your references to the previous scene and its scoped dependencies.

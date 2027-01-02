@@ -1,4 +1,5 @@
-﻿namespace Orbit.Engine;
+﻿#nullable enable
+namespace Orbit.Engine;
 
 /// <summary>
 /// Implementation of the <see cref="IGameSceneManager"/> interface, enabling support for the management of the life of a <see cref="GameScene"/>.
@@ -26,19 +27,19 @@ public class GameSceneManager : IGameSceneManager, IDisposable
     }
 
     private readonly Func<double, Action<double>, IDisposable> createClock;
-    private IDisposable clock;
+    private IDisposable? clock;
     private int generation;
     private bool suspended;
     private readonly IServiceScopeFactory serviceScopeFactory;
-    private IServiceScope serviceScope;
+    private IServiceScope? serviceScope;
     private double frameRate = 60;
     private GameState gameState;
-    private GameSceneView gameSceneView;
+    private GameSceneView? gameSceneView;
 
     /// <summary>
-    /// Gets the currently loaded <see cref="GameScene"/>.
+    /// Gets the current scene, or null when no scene is loaded.
     /// </summary>
-    public IGameScene CurrentScene { get; private set; }
+    public IGameScene? CurrentScene { get; private set; }
 
     /// <summary>
     /// Target updates per second, default 60. Zero follows every display callback.
@@ -77,42 +78,59 @@ public class GameSceneManager : IGameSceneManager, IDisposable
     }
 
     /// <inheritdoc />
-    public event EventHandler<GameStateChangedEventArgs> StateChanged;
+    public event EventHandler<GameStateChangedEventArgs>? StateChanged;
 
     /// <inheritdoc />
-    public void LoadScene<TScene>(GameSceneView gameSceneView)
-        where TScene : IGameScene
-    {
-        LoadScene(typeof(TScene), gameSceneView);
-    }
+    public TScene LoadScene<TScene>(GameSceneView gameSceneView)
+        where TScene : IGameScene =>
+        (TScene)LoadScene(typeof(TScene), gameSceneView);
 
     /// <inheritdoc />
-    public void LoadScene(Type sceneType, GameSceneView gameSceneView)
+    public IGameScene LoadScene(Type sceneType, GameSceneView gameSceneView)
     {
+        ArgumentNullException.ThrowIfNull(sceneType);
+        ArgumentNullException.ThrowIfNull(gameSceneView);
+        if (!typeof(IGameScene).IsAssignableFrom(sceneType))
+            throw new ArgumentException("Expected a type implementing IGameScene.", nameof(sceneType));
+
+        // Resolve every dependency before touching the running scene or its clock.
+        var nextScope = serviceScopeFactory.CreateScope();
+        IGameScene next;
+        Func<LightingSurfaceInfo, IWorldRenderer>? factory;
+        try
+        {
+            var provider = nextScope.ServiceProvider;
+            next = (IGameScene)provider.GetRequiredService(sceneType);
+            factory = provider.GetService<Func<LightingSurfaceInfo, IWorldRenderer>>();
+        }
+        catch
+        {
+            nextScope.Dispose();
+            throw;
+        }
+
+        var previousScope = serviceScope;
         StopClock();
         DetachView();
         if (this.gameSceneView != null && this.gameSceneView != gameSceneView)
-        {
-            this.gameSceneView.Scene = null;
-        }
+            this.gameSceneView.AttachScene(null, null);
 
-        this.serviceScope?.Dispose();
-
-        this.serviceScope = this.serviceScopeFactory.CreateScope();
-
-        var gameScene = (GameScene)this.serviceScope.ServiceProvider.GetRequiredService(sceneType);
-
-        CurrentScene = gameScene;
-
+        serviceScope = nextScope;
+        CurrentScene = next;
         if (this.gameSceneView != gameSceneView) suspended = false;
         this.gameSceneView = gameSceneView;
         gameSceneView.Loaded += OnLoaded;
         gameSceneView.Unloaded += OnUnloaded;
-        gameSceneView.WorldRendererFactory ??= serviceScope.ServiceProvider
-            .GetService<Func<LightingSurfaceInfo, IWorldRenderer>>();
-        gameSceneView.Scene = gameScene;
-
-        State = GameState.Loaded;
+        gameSceneView.AttachScene(next, factory);
+        try
+        {
+            State = GameState.Loaded;
+        }
+        finally
+        {
+            previousScope?.Dispose();
+        }
+        return next;
     }
 
     /// <inheritdoc />
@@ -145,7 +163,7 @@ public class GameSceneManager : IGameSceneManager, IDisposable
         State = GameState.Loaded;
     }
 
-    internal void OnLoaded(object sender, EventArgs e)
+    internal void OnLoaded(object? sender, EventArgs e)
     {
         if (suspended)
         {
@@ -154,7 +172,7 @@ public class GameSceneManager : IGameSceneManager, IDisposable
         }
     }
 
-    internal void OnUnloaded(object sender, EventArgs e)
+    internal void OnUnloaded(object? sender, EventArgs e)
     {
         suspended = true;
         StopClock();
@@ -193,7 +211,7 @@ public class GameSceneManager : IGameSceneManager, IDisposable
                 CurrentScene.Update(elapsed);
                 if (active == generation)
                 {
-                    gameSceneView.Invalidate();
+                    gameSceneView?.Invalidate();
                 }
             }
         });
@@ -204,7 +222,12 @@ public class GameSceneManager : IGameSceneManager, IDisposable
     {
         StopClock();
         DetachView();
-        serviceScope?.Dispose();
+        gameSceneView?.AttachScene(null, null);
+        gameSceneView = null;
+        CurrentScene = null;
+        gameState = GameState.Empty;
+        var previousScope = serviceScope;
         serviceScope = null;
+        previousScope?.Dispose();
     }
 }

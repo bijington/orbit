@@ -36,9 +36,9 @@ public sealed class PlaygroundScene : GameScene, IDisposable
         Power = solar ? 1.4f : 3;
         Softness = solar ? 0.12f : 0.08f;
         Range = 460;
+        LogicalSize = new SizeF(Width, Height);
         Lighting = new SceneLighting
         {
-            LogicalSize = new SizeF(Width, Height),
             Ambient = { Intensity = solar ? 0.18f : 0.07f, Color = Color.FromArgb("#A0B6ED") },
             Occluders = { Disk }
         };
@@ -176,10 +176,10 @@ public sealed class PlaygroundScene : GameScene, IDisposable
             : $"PointLights =\n    {{\n        {Lamp(warm)},\n        {Lamp(cool)}\n    }}";
         return $$"""
             // Inside a GameScene with Orbit.Engine and Microsoft.Maui.Graphics in scope
+            LogicalSize = new SizeF({{Width}}, {{Height}});
             Lighting = new SceneLighting
             {
                 Enabled = {{Flag(Lighting.Enabled)}},
-                LogicalSize = new SizeF({{Width}}, {{Height}}),
                 Ambient = { Color = Color.FromArgb("{{Lighting.Ambient.Color.ToHex()}}"), Intensity = {{F(Lighting.Ambient.Intensity)}} },
                 Occluders = { new CircleOccluder({{Position(Disk.Center)}}, {{F(Disk.Radius)}}) { ShadeAsSphere = {{Flag(Solar)}} } },
                 {{lights}}

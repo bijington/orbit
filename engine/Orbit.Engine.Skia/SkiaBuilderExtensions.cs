@@ -3,6 +3,15 @@ using Orbit.Engine.Skia;
 
 namespace Orbit.Engine;
 
+#nullable enable
+
+/// <summary>Startup options for the optional Skia world renderer.</summary>
+public sealed class OrbitSkiaOptions
+{
+    /// <summary>Request GPU rendering with CPU fallback. Defaults to CPU.</summary>
+    public bool UseGpu { get; set; }
+}
+
 /// <summary>Optional SkiaSharp rendering for Orbit scenes.</summary>
 public static class SkiaBuilderExtensions
 {
@@ -12,9 +21,20 @@ public static class SkiaBuilderExtensions
     /// </summary>
     public static MauiAppBuilder UseOrbitSkia(this MauiAppBuilder builder) => builder.UseOrbitSkia(false);
 
+    /// <summary>Configure Skia once at startup. The first registered factory wins. A custom view lighting factory bypasses GPU rendering.</summary>
+    public static MauiAppBuilder UseOrbitSkia(this MauiAppBuilder builder, Action<OrbitSkiaOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(configure);
+        var options = new OrbitSkiaOptions();
+        configure(options);
+        return builder.UseOrbitSkia(options.UseGpu);
+    }
+
     /// <summary>Request GPU world rendering and lighting with CPU fallback.</summary>
     public static MauiAppBuilder UseOrbitSkia(this MauiAppBuilder builder, bool useGpu)
     {
+        ArgumentNullException.ThrowIfNull(builder);
         builder.Services.TryAddSingleton(CreateSkiaRenderer(useGpu));
         return builder;
     }

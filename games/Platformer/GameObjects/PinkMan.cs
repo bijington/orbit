@@ -116,7 +116,8 @@ public class PinkMan : GameObject
     {
         base.Update(millisecondsSinceLastUpdate);
 
-        var collisions = CurrentScene.GameObjectsSnapshot.OfType<Cherries>().Where(x => x.Bounds.IntersectsWith(this.Bounds)).ToList();
+        if (CurrentScene is not { } scene) return;
+        var collisions = scene.GameObjectsSnapshot.OfType<Cherries>().Where(x => x.Bounds.IntersectsWith(this.Bounds)).ToList();
 
         foreach (var collision in collisions)
         {

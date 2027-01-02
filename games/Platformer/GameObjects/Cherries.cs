@@ -58,7 +58,8 @@ public class Cherries : GameObject
 
     internal void Collide()
     {
-        CurrentScene.Remove(this);
-        CurrentScene.Add(new CollectedEffect(this.settingsService) { Bounds = this.Bounds });
+        if (CurrentScene is not { } scene) return;
+        scene.Remove(this);
+        scene.Add(new CollectedEffect(this.settingsService) { Bounds = this.Bounds });
     }
 }

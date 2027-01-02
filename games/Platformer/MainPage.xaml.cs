@@ -37,8 +37,7 @@ public partial class MainPage : ContentPage
         this.gameControllerManager.GameControllerConnected += OnGameControllerConnected;
         _ = this.gameControllerManager.StartDiscovery();
 
-        gameSceneManager.LoadScene<FirstScene>(GameView);
-        demo = ((FirstScene)GameView.Scene).Demo;
+        demo = gameSceneManager.LoadScene<FirstScene>(GameView).Demo;
         Ambient.ValueChanged += OnAmbientChanged;
         SelectMode(Normal);
         statusTimer = Dispatcher.CreateTimer();
@@ -197,9 +196,9 @@ public partial class MainPage : ContentPage
 
     private void OnGameViewStartInteraction(object? sender, TouchEventArgs e)
     {
-        if (e.Touches.Length > 0)
+        if (e.Touches.Length > 0 && GameView.TryGetWorldPoint(e.Touches[0], out var point))
         {
-            demo.MoveNearestLamp(e.Touches[0], new SizeF((float)GameView.Width, (float)GameView.Height));
+            demo.MoveNearestLamp(point.X);
         }
     }
 

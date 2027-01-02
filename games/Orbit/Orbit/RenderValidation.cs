@@ -28,7 +28,7 @@ public partial class MainPage
             foreach (var phase in new[] { "normal", "resize", "overflow", "recover", "unlit", "restore" })
             {
                 if (activeScene != scene || !IsLoaded) return;
-                if (phase == "resize") lighting.LogicalSize = new SizeF(512, 288);
+                if (phase == "resize") scene.LogicalSize = new SizeF(512, 288);
                 if (phase == "overflow") foreach (var light in lights) lighting.PointLights.Add(light);
                 if (phase == "recover") foreach (var light in lights) lighting.PointLights.Remove(light);
                 if (phase == "unlit") lighting.Enabled = false;

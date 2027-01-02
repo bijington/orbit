@@ -7,13 +7,13 @@ namespace Orbit.Engine;
 /// </summary>
 public abstract class GameObject : GameObjectContainer, IGameObject, IDrawable
 {
-    private GameScene currentScene;
+    private GameScene? currentScene;
 
     /// <inheritdoc />
     public RectF Bounds { get; set; }
 
     /// <inheritdoc />
-    public GameScene CurrentScene
+    public GameScene? CurrentScene
     {
         get => this.currentScene;
         set
@@ -59,17 +59,14 @@ public abstract class GameObject : GameObjectContainer, IGameObject, IDrawable
     /// <inheritdoc />
     protected override void OnGameObjectAdded(GameObject gameObject)
     {
-        base.OnGameObjectAdded(gameObject);
-
         gameObject.CurrentScene = this.CurrentScene;
+        base.OnGameObjectAdded(gameObject);
     }
 
     /// <inheritdoc />
     protected override void OnGameObjectRemoved(GameObject gameObject)
     {
         base.OnGameObjectRemoved(gameObject);
-
-        gameObject.CurrentScene = null;
     }
 
     private void UpdateCurrentScene()

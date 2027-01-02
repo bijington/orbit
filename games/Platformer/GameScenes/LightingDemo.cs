@@ -12,7 +12,8 @@ internal sealed class LightingDemo
     private readonly EmissiveRegion leftBulb;
     private readonly EmissiveRegion rightBulb;
 
-    public SceneLighting Lighting { get; } = new() { LogicalSize = new SizeF(640, 360) };
+    public static SizeF WorldSize => new(640, 360);
+    public SceneLighting Lighting { get; } = new();
 
     public LightingDemo()
     {
@@ -40,21 +41,13 @@ internal sealed class LightingDemo
         leftBulb.Intensity = rightBulb.Intensity = 1.5f;
     }
 
-    // Touch coordinates are local to the MAUI view, including its letterbox margins.
-    public void MoveNearestLamp(PointF touch, SizeF view)
+    public void MoveNearestLamp(float x)
     {
-        var size = Lighting.LogicalSize!.Value;
-        var scale = Math.Min(view.Width / size.Width, view.Height / size.Height);
-        if (scale <= 0) return;
-        float x = (touch.X - (view.Width - size.Width * scale) / 2) / scale;
-        float y = (touch.Y - (view.Height - size.Height * scale) / 2) / scale;
-        if (x < 0 || x >= size.Width || y < 0 || y >= size.Height) return;
-
         bool moveLeft = x <= (left.Position.X + right.Position.X) / 2;
         var light = moveLeft ? left : right;
         var bulb = moveLeft ? leftBulb : rightBulb;
         float min = moveLeft ? 28 : left.Position.X + 56;
-        float max = moveLeft ? right.Position.X - 56 : size.Width - 28;
+        float max = moveLeft ? right.Position.X - 56 : WorldSize.Width - 28;
         light.Position = new PointF(Math.Clamp(MathF.Round(x), min, max), light.Position.Y);
         bulb.Bounds = BulbBounds(light);
     }

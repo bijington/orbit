@@ -44,7 +44,7 @@ Change properties and collections on the scene update thread, outside sampling. 
 
 ## Directional light and shadows (O6)
 
-Use the O6 checkout or a later revision for these APIs. Add this to the example constructor before assigning `Lighting`. Import `System.Numerics` for `Vector2`.
+Add this to the example constructor before assigning `Lighting`. Import `System.Numerics` for `Vector2`.
 
 ```csharp
 var sun = new DirectionalLight(Vector2.UnitX) { Intensity = 0.8f };

@@ -24,10 +24,7 @@ public partial class MainPage : ContentPage
         InitializeComponent();
 
         this.gameSceneManager = gameSceneManager;
-        if (gameSceneManager is GameSceneManager engine)
-        {
-            engine.FrameRate = 120;
-        }
+        gameSceneManager.FrameRate = 120;
         this.userInputManager = userInputManager;
         this.audioService = audioService;
         this.deviceDisplay = deviceDisplay;
@@ -184,7 +181,7 @@ public partial class MainPage : ContentPage
         // Keep the CPU lighting pass bounded without changing the window aspect ratio.
         var pixelBudget = Environment.GetEnvironmentVariable("ORBIT_HIGH_DETAIL") == "1" ? 786432d : 307200d;
         var scale = Math.Min(1, Math.Sqrt(pixelBudget / (GameView.Width * GameView.Height)));
-        activeScene.Lighting.LogicalSize = new SizeF(
+        activeScene.LogicalSize = new SizeF(
             (float)Math.Ceiling(GameView.Width * scale),
             (float)Math.Ceiling(GameView.Height * scale));
         GameView.Invalidate();

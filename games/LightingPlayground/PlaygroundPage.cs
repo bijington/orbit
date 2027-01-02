@@ -41,9 +41,8 @@ public sealed class PlaygroundPage : ContentPage
     {
         this.manager = manager;
         BackgroundColor = Ink;
-        manager.LoadScene<PlaygroundScene>(view);
-        scene = (PlaygroundScene)view.Scene;
-        if (manager is GameSceneManager engine) engine.FrameRate = 30;
+        scene = manager.LoadScene<PlaygroundScene>(view);
+        manager.FrameRate = 30;
 
         view.StartInteraction += (_, e) =>
         {
@@ -167,7 +166,8 @@ public sealed class PlaygroundPage : ContentPage
         renderer = index;
         ResetSample();
         status.Text = "Drawing…";
-        view.WorldRendererFactory = Choices[index] == RendererChoice.Maui ? null : SkiaBuilderExtensions.CreateSkiaRenderer(Choices[index] == RendererChoice.SkiaGpu);
+        if (Choices[index] == RendererChoice.Maui) view.UseMauiGraphics();
+        else view.WorldRendererFactory = SkiaBuilderExtensions.CreateSkiaRenderer(Choices[index] == RendererChoice.SkiaGpu);
         view.Invalidate();
     }
 

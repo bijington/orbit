@@ -25,6 +25,21 @@ public class PlaygroundIntegrationTests
     }
 
     [Test]
+    public void CustomLightingUsesBitmapPipelineEvenWhenGpuWasRequested()
+    {
+        var calls = 0;
+        var view = new GameSceneView { LightingBackendFactory = _ => { calls++; return null; } };
+        var info = new LightingSurfaceInfo(8, 8, LightingPixelFormat.Rgba8888);
+        using var renderer = (IFrameRenderer)SkiaBuilderExtensions.CreateSkiaRenderer(true)(info);
+        var scene = new MockGameScene { Lighting = new SceneLighting() };
+        var pixels = new byte[256];
+        Assert.That(renderer.Render(view, scene, scene.Lighting, default, pixels), Is.EqualTo(FrameResult.Fallback));
+        using var pipeline = new LightingPipeline(info, view.LightingBackendFactory);
+        pipeline.Apply(pixels, scene.Lighting);
+        Assert.That(calls, Is.EqualTo(1));
+    }
+
+    [Test]
     public void PerViewSwitchPreservesLightingAndScene()
     {
         var lighting = new SceneLighting { Ambient = { Intensity = 0.25f } };

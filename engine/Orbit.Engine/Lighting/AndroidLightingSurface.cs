@@ -39,7 +39,7 @@ internal sealed class PlatformLightingSurface : IDisposable
     public bool Matches(PlatformCanvas canvas, LightingViewport size) =>
         Width == size.Width && Height == size.Height;
 
-    public FrameResult Draw(GameSceneView view, GameScene scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
+    public FrameResult Draw(GameSceneView view, IDrawable scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
     {
         var target = canvas.Canvas;
         var frame = renderer is IFrameRenderer gpu
@@ -57,7 +57,7 @@ internal sealed class PlatformLightingSurface : IDisposable
             try
             {
                 using var world = new PlatformCanvas(Android.App.Application.Context) { Canvas = context };
-                scene.Render(world, new RectF(0, 0, Width, Height));
+                scene.Draw(world, new RectF(0, 0, Width, Height));
             }
             finally
             {

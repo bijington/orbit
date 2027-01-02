@@ -7,6 +7,25 @@ public abstract class GameScene : GameObjectContainer, IGameScene
 {
 #nullable enable
     /// <summary>
+    /// Optional whole-number world dimensions. The view aspect-fits this world and
+    /// maps input through the same viewport, including when lighting is absent.
+    /// Null uses the legacy lighting size, if set, or the view size.
+    /// </summary>
+    public SizeF? LogicalSize
+    {
+        get;
+        set
+        {
+            LightingViewport.ValidateSize(value);
+            if (field == value) return;
+            field = value;
+            RenderingChanged?.Invoke();
+        }
+    }
+
+    internal SizeF? EffectiveSize => LogicalSize ?? Lighting?.LogicalSize;
+
+    /// <summary>
     /// Optional lighting settings. Null (the default) leaves the scene unlit.
     /// Rendering support depends on the host.
     /// </summary>
@@ -15,24 +34,20 @@ public abstract class GameScene : GameObjectContainer, IGameScene
         get;
         set
         {
-            bool changePath = (field is null) != (value is null);
+            if (ReferenceEquals(field, value)) return;
             field = value;
-            if (changePath)
-            {
-                LightingPathChanged?.Invoke();
-            }
+            RenderingChanged?.Invoke();
         }
     }
 
-    internal event Action? LightingPathChanged;
+    internal event Action? RenderingChanged;
 #nullable restore
 
     /// <inheritdoc />
     protected override void OnGameObjectAdded(GameObject gameObject)
     {
-        base.OnGameObjectAdded(gameObject);
-
         gameObject.CurrentScene = this;
+        base.OnGameObjectAdded(gameObject);
     }
 
     /// <inheritdoc />

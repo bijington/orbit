@@ -13,5 +13,5 @@ public interface IGameObject : IRender, IUpdate
     /// <summary>
     /// Gets or sets the current <see cref="GameScene"/> that the <see cref="IGameObject"/> is a part of.
     /// </summary>
-    GameScene CurrentScene { get; set; }
+    GameScene? CurrentScene { get; set; }
 }

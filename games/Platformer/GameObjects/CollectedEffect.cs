@@ -47,7 +47,7 @@ public class CollectedEffect : GameObject
 
         if (sprite.IsRunning is false)
         {
-            CurrentScene.Remove(this);
+            CurrentScene?.Remove(this);
         }
     }
 }

@@ -1,0 +1,199 @@
+#nullable enable
+Orbit.Engine.CircleOccluder
+Orbit.Engine.CircleOccluder.Center.get -> Microsoft.Maui.Graphics.PointF
+Orbit.Engine.CircleOccluder.Center.set -> void
+Orbit.Engine.CircleOccluder.CircleOccluder(Microsoft.Maui.Graphics.PointF center, float radius) -> void
+Orbit.Engine.CircleOccluder.Enabled.get -> bool
+Orbit.Engine.CircleOccluder.Enabled.set -> void
+Orbit.Engine.CircleOccluder.Radius.get -> float
+Orbit.Engine.CircleOccluder.Radius.set -> void
+Orbit.Engine.CircleOccluder.ShadeAsSphere.get -> bool
+Orbit.Engine.CircleOccluder.ShadeAsSphere.set -> void
+Orbit.Engine.DirectionalLight
+Orbit.Engine.DirectionalLight.Direction.get -> System.Numerics.Vector2
+Orbit.Engine.DirectionalLight.Direction.set -> void
+Orbit.Engine.DirectionalLight.DirectionalLight(System.Numerics.Vector2 direction) -> void
+Orbit.Engine.DirectLight
+Orbit.Engine.DirectLight.CastsShadows.get -> bool
+Orbit.Engine.DirectLight.CastsShadows.set -> void
+Orbit.Engine.DirectLight.DirectLight() -> void
+Orbit.Engine.DirectLight.ShadowSoftness.get -> float
+Orbit.Engine.DirectLight.ShadowSoftness.set -> void
+Orbit.Engine.EmissiveRegion
+Orbit.Engine.EmissiveRegion.Bounds.get -> Microsoft.Maui.Graphics.RectF
+Orbit.Engine.EmissiveRegion.Bounds.set -> void
+Orbit.Engine.EmissiveRegion.EmissiveRegion(Microsoft.Maui.Graphics.RectF bounds) -> void
+Orbit.Engine.GameObject
+Orbit.Engine.GameObject.Bounds.get -> Microsoft.Maui.Graphics.RectF
+Orbit.Engine.GameObject.Bounds.set -> void
+Orbit.Engine.GameObject.CurrentScene.get -> Orbit.Engine.GameScene?
+Orbit.Engine.GameObject.CurrentScene.set -> void
+Orbit.Engine.GameObject.GameObject() -> void
+Orbit.Engine.GameObjectContainer
+Orbit.Engine.GameObjectContainer.Add(Orbit.Engine.GameObject! gameObject) -> void
+Orbit.Engine.GameObjectContainer.GameObjectContainer() -> void
+Orbit.Engine.GameObjectContainer.GameObjectsSnapshot.get -> System.Collections.Generic.IReadOnlyList<Orbit.Engine.IGameObject!>!
+Orbit.Engine.GameObjectContainer.LoadImage(string! imageName) -> Microsoft.Maui.Graphics.IImage!
+Orbit.Engine.GameObjectContainer.Remove(Orbit.Engine.GameObject! gameObject) -> void
+Orbit.Engine.GameScene
+Orbit.Engine.GameScene.GameScene() -> void
+Orbit.Engine.GameScene.Lighting.get -> Orbit.Engine.SceneLighting?
+Orbit.Engine.GameScene.Lighting.set -> void
+Orbit.Engine.GameScene.LogicalSize.get -> Microsoft.Maui.Graphics.SizeF?
+Orbit.Engine.GameScene.LogicalSize.set -> void
+Orbit.Engine.GameSceneManager
+Orbit.Engine.GameSceneManager.Complete() -> void
+Orbit.Engine.GameSceneManager.CurrentScene.get -> Orbit.Engine.IGameScene?
+Orbit.Engine.GameSceneManager.Dispose() -> void
+Orbit.Engine.GameSceneManager.FrameRate.get -> double
+Orbit.Engine.GameSceneManager.FrameRate.set -> void
+Orbit.Engine.GameSceneManager.GameOver() -> void
+Orbit.Engine.GameSceneManager.GameSceneManager(Microsoft.Maui.Dispatching.IDispatcher! dispatcher, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! serviceScopeFactory) -> void
+Orbit.Engine.GameSceneManager.LoadScene(System.Type! sceneType, Orbit.Engine.GameSceneView! gameSceneView) -> Orbit.Engine.IGameScene!
+Orbit.Engine.GameSceneManager.LoadScene<TScene>(Orbit.Engine.GameSceneView! gameSceneView) -> TScene
+Orbit.Engine.GameSceneManager.Pause() -> void
+Orbit.Engine.GameSceneManager.Start() -> void
+Orbit.Engine.GameSceneManager.State.get -> Orbit.Engine.GameState
+Orbit.Engine.GameSceneManager.State.set -> void
+Orbit.Engine.GameSceneManager.StateChanged -> System.EventHandler<Orbit.Engine.GameStateChangedEventArgs!>?
+Orbit.Engine.GameSceneManager.Stop() -> void
+Orbit.Engine.GameSceneView
+Orbit.Engine.GameSceneView.FrameDrawn -> System.Action<System.TimeSpan>?
+Orbit.Engine.GameSceneView.GameSceneView() -> void
+Orbit.Engine.GameSceneView.LightingBackendFactory.get -> System.Func<Orbit.Engine.LightingSurfaceInfo, Orbit.Engine.ILightingBackend?>?
+Orbit.Engine.GameSceneView.LightingBackendFactory.set -> void
+Orbit.Engine.GameSceneView.LightingStatus.get -> Orbit.Engine.LightingStatus
+Orbit.Engine.GameSceneView.RenderStatistics.get -> Orbit.Engine.RenderStatistics
+Orbit.Engine.GameSceneView.Scene.get -> Orbit.Engine.IGameScene?
+Orbit.Engine.GameSceneView.TryGetWorldPoint(Microsoft.Maui.Graphics.PointF point, out Microsoft.Maui.Graphics.PointF world) -> bool
+Orbit.Engine.GameSceneView.UseDefaultRenderer() -> void
+Orbit.Engine.GameSceneView.UseMauiGraphics() -> void
+Orbit.Engine.GameSceneView.UsesDefaultRenderer.get -> bool
+Orbit.Engine.GameSceneView.WorldRendererFactory.get -> System.Func<Orbit.Engine.LightingSurfaceInfo, Orbit.Engine.IWorldRenderer!>?
+Orbit.Engine.GameSceneView.WorldRendererFactory.set -> void
+Orbit.Engine.GameState
+Orbit.Engine.GameState.Completed = 5 -> Orbit.Engine.GameState
+Orbit.Engine.GameState.Empty = 0 -> Orbit.Engine.GameState
+Orbit.Engine.GameState.GameOver = 4 -> Orbit.Engine.GameState
+Orbit.Engine.GameState.Loaded = 1 -> Orbit.Engine.GameState
+Orbit.Engine.GameState.Paused = 3 -> Orbit.Engine.GameState
+Orbit.Engine.GameState.Started = 2 -> Orbit.Engine.GameState
+Orbit.Engine.GameStateChangedEventArgs
+Orbit.Engine.GameStateChangedEventArgs.GameStateChangedEventArgs(Orbit.Engine.GameState state) -> void
+Orbit.Engine.GameStateChangedEventArgs.State.get -> Orbit.Engine.GameState
+Orbit.Engine.IGameObject
+Orbit.Engine.IGameObject.Bounds.get -> Microsoft.Maui.Graphics.RectF
+Orbit.Engine.IGameObject.CurrentScene.get -> Orbit.Engine.GameScene?
+Orbit.Engine.IGameObject.CurrentScene.set -> void
+Orbit.Engine.IGameObjectContainer
+Orbit.Engine.IGameObjectContainer.Add(Orbit.Engine.GameObject! gameObject) -> void
+Orbit.Engine.IGameObjectContainer.Remove(Orbit.Engine.GameObject! gameObject) -> void
+Orbit.Engine.IGameScene
+Orbit.Engine.IGameSceneManager
+Orbit.Engine.IGameSceneManager.Complete() -> void
+Orbit.Engine.IGameSceneManager.CurrentScene.get -> Orbit.Engine.IGameScene?
+Orbit.Engine.IGameSceneManager.FrameRate.get -> double
+Orbit.Engine.IGameSceneManager.FrameRate.set -> void
+Orbit.Engine.IGameSceneManager.GameOver() -> void
+Orbit.Engine.IGameSceneManager.LoadScene(System.Type! sceneType, Orbit.Engine.GameSceneView! gameSceneView) -> Orbit.Engine.IGameScene!
+Orbit.Engine.IGameSceneManager.LoadScene<TScene>(Orbit.Engine.GameSceneView! gameSceneView) -> TScene
+Orbit.Engine.IGameSceneManager.Pause() -> void
+Orbit.Engine.IGameSceneManager.Start() -> void
+Orbit.Engine.IGameSceneManager.State.get -> Orbit.Engine.GameState
+Orbit.Engine.IGameSceneManager.StateChanged -> System.EventHandler<Orbit.Engine.GameStateChangedEventArgs!>?
+Orbit.Engine.IGameSceneManager.Stop() -> void
+Orbit.Engine.ILightingBackend
+Orbit.Engine.ILightingBackend.TryApply(System.ReadOnlySpan<byte> source, System.Span<byte> destination, Orbit.Engine.SceneLighting! lighting) -> bool
+Orbit.Engine.IRender
+Orbit.Engine.IRender.Render(Microsoft.Maui.Graphics.ICanvas! canvas, Microsoft.Maui.Graphics.RectF dimensions) -> void
+Orbit.Engine.IUpdate
+Orbit.Engine.IUpdate.Update(double millisecondsSinceLastUpdate) -> void
+Orbit.Engine.IWorldRenderer
+Orbit.Engine.IWorldRenderer.Draw(Microsoft.Maui.Graphics.IDrawable! scene, System.Span<byte> pixels) -> void
+Orbit.Engine.LightFalloff
+Orbit.Engine.LightFalloff.Linear = 1 -> Orbit.Engine.LightFalloff
+Orbit.Engine.LightFalloff.Quadratic = 0 -> Orbit.Engine.LightFalloff
+Orbit.Engine.LightingPixelFormat
+Orbit.Engine.LightingPixelFormat.Bgra8888 = 1 -> Orbit.Engine.LightingPixelFormat
+Orbit.Engine.LightingPixelFormat.Rgba8888 = 0 -> Orbit.Engine.LightingPixelFormat
+Orbit.Engine.LightingStatus
+Orbit.Engine.LightingStatus.Active = 1 -> Orbit.Engine.LightingStatus
+Orbit.Engine.LightingStatus.Inactive = 0 -> Orbit.Engine.LightingStatus
+Orbit.Engine.LightingStatus.Unavailable = 2 -> Orbit.Engine.LightingStatus
+Orbit.Engine.LightingSurfaceInfo
+Orbit.Engine.LightingSurfaceInfo.Format.get -> Orbit.Engine.LightingPixelFormat
+Orbit.Engine.LightingSurfaceInfo.Format.init -> void
+Orbit.Engine.LightingSurfaceInfo.Height.get -> int
+Orbit.Engine.LightingSurfaceInfo.Height.init -> void
+Orbit.Engine.LightingSurfaceInfo.LightingSurfaceInfo() -> void
+Orbit.Engine.LightingSurfaceInfo.LightingSurfaceInfo(int Width, int Height, Orbit.Engine.LightingPixelFormat Format) -> void
+Orbit.Engine.LightingSurfaceInfo.Width.get -> int
+Orbit.Engine.LightingSurfaceInfo.Width.init -> void
+Orbit.Engine.LightSource
+Orbit.Engine.LightSource.Color.get -> Microsoft.Maui.Graphics.Color!
+Orbit.Engine.LightSource.Color.set -> void
+Orbit.Engine.LightSource.Enabled.get -> bool
+Orbit.Engine.LightSource.Enabled.set -> void
+Orbit.Engine.LightSource.Intensity.get -> float
+Orbit.Engine.LightSource.Intensity.set -> void
+Orbit.Engine.LightSource.LightSource() -> void
+Orbit.Engine.MauiAppBuilderExtensions
+Orbit.Engine.PointLight
+Orbit.Engine.PointLight.Falloff.get -> Orbit.Engine.LightFalloff
+Orbit.Engine.PointLight.Falloff.set -> void
+Orbit.Engine.PointLight.PointLight(Microsoft.Maui.Graphics.PointF position, float radius) -> void
+Orbit.Engine.PointLight.Position.get -> Microsoft.Maui.Graphics.PointF
+Orbit.Engine.PointLight.Position.set -> void
+Orbit.Engine.PointLight.Radius.get -> float
+Orbit.Engine.PointLight.Radius.set -> void
+Orbit.Engine.RenderStatistics
+Orbit.Engine.RenderStatistics.DirectFrames.get -> long
+Orbit.Engine.RenderStatistics.DirectFrames.init -> void
+Orbit.Engine.RenderStatistics.FallbackFrames.get -> long
+Orbit.Engine.RenderStatistics.FallbackFrames.init -> void
+Orbit.Engine.RenderStatistics.Frames.get -> long
+Orbit.Engine.RenderStatistics.Frames.init -> void
+Orbit.Engine.RenderStatistics.ReadbackBytes.get -> long
+Orbit.Engine.RenderStatistics.ReadbackBytes.init -> void
+Orbit.Engine.RenderStatistics.ReadbackFrames.get -> long
+Orbit.Engine.RenderStatistics.ReadbackFrames.init -> void
+Orbit.Engine.RenderStatistics.RenderStatistics() -> void
+Orbit.Engine.RenderStatistics.RenderStatistics(long Frames, long DirectFrames, long ReadbackFrames, long FallbackFrames, long ReadbackBytes, long Surfaces) -> void
+Orbit.Engine.RenderStatistics.Surfaces.get -> long
+Orbit.Engine.RenderStatistics.Surfaces.init -> void
+Orbit.Engine.SceneLighting
+Orbit.Engine.SceneLighting.Ambient.get -> Orbit.Engine.LightSource!
+Orbit.Engine.SceneLighting.DirectionalLights.get -> System.Collections.Generic.IList<Orbit.Engine.DirectionalLight!>!
+Orbit.Engine.SceneLighting.EmissiveRegions.get -> System.Collections.Generic.IList<Orbit.Engine.EmissiveRegion!>!
+Orbit.Engine.SceneLighting.Enabled.get -> bool
+Orbit.Engine.SceneLighting.Enabled.set -> void
+Orbit.Engine.SceneLighting.LogicalSize.get -> Microsoft.Maui.Graphics.SizeF?
+Orbit.Engine.SceneLighting.LogicalSize.set -> void
+Orbit.Engine.SceneLighting.Occluders.get -> System.Collections.Generic.IList<Orbit.Engine.CircleOccluder!>!
+Orbit.Engine.SceneLighting.PointLights.get -> System.Collections.Generic.IList<Orbit.Engine.PointLight!>!
+Orbit.Engine.SceneLighting.Sample(Microsoft.Maui.Graphics.PointF position) -> (System.Numerics.Vector3 Illumination, System.Numerics.Vector3 Emission)
+Orbit.Engine.SceneLighting.SceneLighting() -> void
+Orbit.Engine.Sprite
+Orbit.Engine.Sprite.IsRunning.get -> bool
+Orbit.Engine.Sprite.Pause() -> void
+Orbit.Engine.Sprite.PlayMode.get -> Orbit.Engine.Sprite.PlayModeType
+Orbit.Engine.Sprite.PlayModeType
+Orbit.Engine.Sprite.PlayModeType.Loop = 1 -> Orbit.Engine.Sprite.PlayModeType
+Orbit.Engine.Sprite.PlayModeType.Reverse = 2 -> Orbit.Engine.Sprite.PlayModeType
+Orbit.Engine.Sprite.PlayModeType.Single = 0 -> Orbit.Engine.Sprite.PlayModeType
+Orbit.Engine.Sprite.Sprite(System.Collections.Generic.IReadOnlyList<Microsoft.Maui.Graphics.IImage!>! images, double imageDisplayDuration, bool autoStart = true, Orbit.Engine.Sprite.PlayModeType playMode = Orbit.Engine.Sprite.PlayModeType.Loop) -> void
+Orbit.Engine.Sprite.Sprite(System.Collections.Generic.IReadOnlyList<string!>! imageNames, double imageDisplayDuration, bool autoStart = true, Orbit.Engine.Sprite.PlayModeType playMode = Orbit.Engine.Sprite.PlayModeType.Loop) -> void
+Orbit.Engine.Sprite.Start() -> void
+Orbit.Engine.Sprite.Stop() -> void
+override Orbit.Engine.GameObject.OnGameObjectAdded(Orbit.Engine.GameObject! gameObject) -> void
+override Orbit.Engine.GameObject.OnGameObjectRemoved(Orbit.Engine.GameObject! gameObject) -> void
+override Orbit.Engine.GameScene.OnGameObjectAdded(Orbit.Engine.GameObject! gameObject) -> void
+override Orbit.Engine.Sprite.Render(Microsoft.Maui.Graphics.ICanvas! canvas, Microsoft.Maui.Graphics.RectF dimensions) -> void
+override Orbit.Engine.Sprite.Update(double millisecondsSinceLastUpdate) -> void
+static Orbit.Engine.MauiAppBuilderExtensions.UseOrbitEngine(this Microsoft.Maui.Hosting.MauiAppBuilder! mauiAppBuilder) -> Microsoft.Maui.Hosting.MauiAppBuilder!
+virtual Orbit.Engine.GameObject.OnAdded() -> void
+virtual Orbit.Engine.GameObject.OnRemoved() -> void
+virtual Orbit.Engine.GameObjectContainer.OnGameObjectAdded(Orbit.Engine.GameObject! gameObject) -> void
+virtual Orbit.Engine.GameObjectContainer.OnGameObjectRemoved(Orbit.Engine.GameObject! gameObject) -> void
+virtual Orbit.Engine.GameObjectContainer.Render(Microsoft.Maui.Graphics.ICanvas! canvas, Microsoft.Maui.Graphics.RectF dimensions) -> void
+virtual Orbit.Engine.GameObjectContainer.Update(double millisecondsSinceLastUpdate) -> void

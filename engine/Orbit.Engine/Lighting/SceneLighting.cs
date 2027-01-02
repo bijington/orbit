@@ -10,24 +10,19 @@ public sealed class SceneLighting
     public bool Enabled { get; set; } = true;
 
     /// <summary>
-    /// Optional positive whole-number world dimensions for aspect-fit presentation.
+    /// Legacy world dimensions. Prefer GameScene.LogicalSize, which takes precedence.
     /// Null uses the view size rounded up to whole units.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public SizeF? LogicalSize
     {
         get;
         set
         {
-            if (value is SizeF size && (!ValidDimension(size.Width) || !ValidDimension(size.Height)))
-            {
-                throw new ArgumentOutOfRangeException(nameof(value));
-            }
-
+            LightingViewport.ValidateSize(value);
             field = value;
         }
     }
-
-    private static bool ValidDimension(float size) => size > 0 && size < int.MaxValue && float.IsInteger(size);
 
     /// <summary>Uniform illumination. Defaults to white at unit intensity.</summary>
     public LightSource Ambient { get; } = new();

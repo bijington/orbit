@@ -1,22 +1,16 @@
-# Orbit lighting integration handoff
+# Integrate lighting into a game
 
-**Ready for local Mac Catalyst integration.** The tested engine and Platformer sample are at `392af6ddee41024d6212335f6787d03a15f7347c` on `feature/o3-lighting-demo`. The O4 branch adds documentation and captures only. Use the same checkout for the game. No package release is required.
-
-For [directional light and circular shadows](lighting-model.md#directional-light-and-shadows-o6), use `feature/o6-directional-shadows` or a descendant. The O3 revision above predates those APIs.
+Use the .NET 11 engine and matching optional Skia package from the same revision. See the [developer migration guide](developer-api.md) for the current contracts and the [lighting model](lighting-model.md) for directional lights, circular occluders and soft shadows.
 
 ## Connect the game
 
-1. Confirm the first room works unlit, record its existing engine reference and check the host targets .NET 11 MAUI. The Mac target is `net11.0-maccatalyst` with minimum Catalyst 17. If the game's targets differ, resolve that with the owner before retargeting.
-2. In the game project, condition the **existing** Orbit package reference with `Condition="'$(OrbitRoot)' == ''"`. Keep its version. Add the following inside `Project`. Use the same pattern for Orbit.Input only if the game uses it.
+Register `UseOrbitEngine()` and each scene as shown below. For local development use a project reference to this checkout in place of the package. Set `OrbitRoot` to the checkout path at build time.
 
 ```xml
-<ItemGroup Condition="'$(OrbitRoot)' != ''">
+<ItemGroup>
   <ProjectReference Include="$(OrbitRoot)/engine/Orbit.Engine/Orbit.Engine.csproj" />
 </ItemGroup>
 ```
-
-3. Set the path locally. From the Orbit checkout run `export OrbitRoot="$(git rev-parse --show-toplevel)"`, then change to the game project directory in that shell. Run `dotnet build -c Release -f net11.0-maccatalyst -r maccatalyst-arm64`. Keep the variable set for restore, build and run. Never commit machine paths or publish a package. Check the referenced checkout with `git -C "$OrbitRoot" rev-parse HEAD`. A project reference follows the working tree, including uncommitted edits. Pin a separate checkout if development continues.
-4. The older package lacks this API. Keep the game's lighting integration behind a conditional build or a local development branch until its regular dependency supports lighting. Removing the environment variable alone cannot make new API calls compile against the old package.
 
 ## Minimal host and scene
 
@@ -61,7 +55,8 @@ public sealed class LightScene : GameScene
 
     public LightScene()
     {
-        var lights = new SceneLighting { LogicalSize = new SizeF(640, 360) };
+        LogicalSize = new SizeF(640, 360);
+        var lights = new SceneLighting();
         lights.Ambient.Intensity = 0.2f;
         lights.PointLights.Add(warm);
         lights.PointLights.Add(new PointLight(new PointF(448, 144), 268)
@@ -91,8 +86,8 @@ public sealed class LightScene : GameScene
 
 | Orbit.Engine member | Behavior |
 | --- | --- |
-| `GameScene.Lighting` | Nullable `SceneLighting`, initially null. Set to null to restore the original drawable. Use a concrete GameScene subclass. |
-| `SceneLighting.Enabled`, `LogicalSize` | Enabled by default. False bypasses composition and retains an explicit viewport. Null size uses the lit view size rounded up. Otherwise use a positive integral MAUI `SizeF`. |
+| `GameScene.Lighting` | Nullable `SceneLighting`, initially null. Set to null to remove lighting while keeping the scene viewport. |
+| `SceneLighting.Enabled`, `GameScene.LogicalSize` | Enabled by default. False bypasses composition and retains an explicit viewport. Null size uses the lit view size rounded up. Otherwise use a positive integral MAUI `SizeF`. |
 | `Ambient`, `PointLights`, `EmissiveRegions` | One uniform `LightSource` and initially empty mutable lists of `PointLight` and `EmissiveRegion`. Sources default to enabled, opaque white and intensity 1. Use opaque sRGB `Color` and finite nonnegative float `Intensity`. |
 | `PointLight.Position`, `Radius`, `Falloff` | Finite `PointF` and positive finite float radius in world units. `LightFalloff.Quadratic` by default, or `Linear`. Multiple lights add before clamping. |
 | `EmissiveRegion.Bounds` | Positive finite `RectF`, right and bottom exclusive. Adds emission to covered pixels regardless of which object drew them. Move it separately from the light. |
@@ -101,27 +96,15 @@ public sealed class LightScene : GameScene
 
 Draw backgrounds, props, actors and foreground inside the scene. Everything in `Render` receives lighting. The view multiplies straight linear RGB by illumination, adds emission, clamps and preserves world alpha. Transparent pixels stay transparent. Add the HUD as a separate MAUI layer after the view. Drawing the scene directly bypasses composition.
 
-Use top-left origin, +X right and +Y down. Display scale is the smaller of view width / 640 and view height / 360 for this example. Subtract the centered letterbox offsets from pointer coordinates and divide by scale. Ignore margin taps. A custom scrolling camera must transform geometry, lights and emissive regions together. The renderer requests nearest-neighbour presentation. Fractional scales can produce uneven pixel widths. Orbit sprites draw whole images into destination bounds. No atlas source-rectangle API was added.
+Use top-left origin, +X right and +Y down. Display scale is the smaller of view width / 640 and view height / 360 for this example. Use `view.TryGetWorldPoint(touch, out var world)` and ignore a false result. A custom scrolling camera must transform geometry, lights and emissive regions together. The renderer requests nearest-neighbour presentation. Fractional scales can produce uneven pixel widths. Orbit sprites draw whole images into destination bounds. No atlas source-rectangle API was added.
 
-Mutate existing lights on the UI thread during update or input, before drawing. The running manager schedules invalidation. For a paused scene call `view.Invalidate()` after edits. Avoid calling Start twice. The view releases its surface when scenes change or the view unloads, and replaces it on bitmap resize. The model has no resources to dispose. The maximum is 16,384 per axis and 8,388,608 total pixels, subject to device limits. Shadows, occlusion, directional lights, normal maps and bloom are deferred.
+Mutate existing lights on the UI thread during update or input, before drawing. The running manager schedules invalidation. For a paused scene call `view.Invalidate()` after edits. Avoid calling Start twice. The view releases its surface when scenes change or the view unloads, and replaces it on bitmap resize. The model has no resources to dispose. The maximum is 16,384 per axis and 8,388,608 total pixels, subject to device limits. Add directional lights to `DirectionalLights` and circular shadow casters to `Occluders`. Set each light’s `ShadowSoftness` between zero and one.
 
-## Verification and source map
+## Verification
 
-Run from the Orbit root on Apple Silicon with SDK 11.0.101, MAUI 11.0.0 and Xcode 27.2.
+Run the [playground comparison](../games/LightingPlayground/README.md) on your target. Check the [performance notes](lighting-performance.md) for measured paths and device limitations. The [Platformer demo](../games/Platformer/GameScenes/LightingDemo.cs) moves lights and emissive regions together.
 
-```sh
-dotnet test engine/Orbit.Engine.Tests
-dotnet test games/Platformer.Tests
-dotnet build games/Platformer/Platformer.csproj -f net11.0-maccatalyst -c Release -r maccatalyst-arm64
-open games/Platformer/bin/Release/net11.0-maccatalyst/maccatalyst-arm64/Platformer.app
-```
-
-- 29 engine and 7 Platformer tests passed, including unlit compatibility, alpha, falloff, overlap, channel order, viewport mapping and live edits. The example above compiled in a separate Catalyst library with the documented reference and zero warnings or errors. The Platformer Release build succeeded with 13 warnings and zero errors. The consuming game has not been tested here.
-- Mac Catalyst uses Core Graphics. The Release demo verified movement with A/D, lamp repositioning, the ambient slider, all four modes and the unlit controls. A separate 640×360 two-light probe measured 5.01 and 5.14 ms per draw in Release versus about 196 ms in optimized Debug. These are 60-draw averages after 10 warmups, excluding updates and display latency. Use Release for playtesting.
-- The iOS simulator passed Core Graphics pixel checks. The Android arm64 APK built. The Windows Win2D library cross-built with PRI packaging disabled. Physical iOS, Android runtime and native Windows packaging and playback remain unverified. See [platform evidence](lighting-renderer.md).
-- The main changes are in [GameScene](../engine/Orbit.Engine/GameScene.cs), [GameSceneView](../engine/Orbit.Engine/GameSceneView.cs), [GameSceneManager](../engine/Orbit.Engine/GameSceneManager.cs) and [Lighting](../engine/Orbit.Engine/Lighting/). See [LightingDemo](../games/Platformer/GameScenes/LightingDemo.cs), [FirstScene](../games/Platformer/GameScenes/FirstScene.cs) and [MainPage](../games/Platformer/MainPage.xaml) for the working sample. Run `git diff --name-only 7de8f9b..392af6d` for the full list, including .NET 11 project changes.
-
-### Same-frame comparison
+## Same-frame comparison
 
 These 640×360 world captures came from the sample drawable in a temporary Mac Catalyst Release harness. It switched presets between draws without advancing simulation. The host controls sit outside the capture.
 
