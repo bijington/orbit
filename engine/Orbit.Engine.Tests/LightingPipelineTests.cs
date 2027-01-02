@@ -125,6 +125,10 @@ public class LightingPipelineTests
             }
         }
         Compare();
+        scene.DirectionalLights[0].ShadowSoftness = 0.12f;
+        scene.PointLights[0].ShadowSoftness = 0.25f;
+        scene.PointLights[1].ShadowSoftness = 0.08f;
+        Compare();
         scene.PointLights[0].Position = scene.Occluders[0].Center;
         scene.Occluders[1].Enabled = false;
         scene.DirectionalLights.Clear();

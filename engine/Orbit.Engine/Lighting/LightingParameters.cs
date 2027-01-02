@@ -42,7 +42,7 @@ internal sealed class LightingParameters
             if (!sun.Enabled) continue;
             if (offset + 8 > Capacity || sun.Intensity > 1e30f) return 0;
             Write(offset, sun.Direction.X, sun.Direction.Y, 0, 0);
-            WriteColor(offset + 4, sun, sun.CastsShadows);
+            WriteColor(offset + 4, sun, ShadowShader.Pack(sun));
             Values[5]++;
             offset += 8;
         }
@@ -53,7 +53,7 @@ internal sealed class LightingParameters
             if (!lamp.Enabled) continue;
             if (offset + 8 > Capacity || lamp.Intensity > 1e30f || !SafeDisk(lamp.Position, lamp.Radius)) return 0;
             Write(offset, lamp.Position.X, lamp.Position.Y, lamp.Radius, lamp.Falloff == LightFalloff.Quadratic ? 1 : 0);
-            WriteColor(offset + 4, lamp, lamp.CastsShadows);
+            WriteColor(offset + 4, lamp, ShadowShader.Pack(lamp));
             Values[6]++;
             offset += 8;
         }
@@ -65,17 +65,17 @@ internal sealed class LightingParameters
             if (offset + 8 > Capacity || region.Intensity > 1e30f) return 0;
             var bounds = region.Bounds;
             Write(offset, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
-            WriteColor(offset + 4, region, false);
+            WriteColor(offset + 4, region, 0);
             Values[7]++;
             offset += 8;
         }
         return offset;
     }
 
-    private void WriteColor(int offset, LightSource light, bool shadows)
+    private void WriteColor(int offset, LightSource light, float shadows)
     {
         light.Contribution.CopyTo(Values, offset);
-        Values[offset + 3] = shadows ? 1 : 0;
+        Values[offset + 3] = shadows;
     }
 
     private void Write(int offset, float x, float y, float z, float w)

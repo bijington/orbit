@@ -32,6 +32,8 @@ Run("solar", 654, 471, solar);
 solar.Occluders[0].Center = new PointF(523, 376.5f);
 solar.Occluders[0].Radius = 125.5f;
 Run("solar HD", 1046, 753, solar);
+solar.DirectionalLights[0].ShadowSoftness = 0.12f;
+Run("soft solar HD", 1046, 753, solar);
 Run("lamps", 640, 360, lamps);
 lamps.DirectionalLights.Add(new DirectionalLight(Vector2.UnitX) { Color = Colors.Red });
 lamps.Occluders.Add(new CircleOccluder(new PointF(302, 180), 56) { ShadeAsSphere = true });
@@ -39,6 +41,11 @@ lamps.Occluders.Add(new CircleOccluder(new PointF(380, 180), 43));
 lamps.PointLights[1].Falloff = LightFalloff.Linear;
 Run("mixed", 640, 360, lamps);
 Run("mixed BGRA", 640, 360, lamps, true);
+lamps.DirectionalLights[0].ShadowSoftness = 0.12f;
+lamps.PointLights[0].ShadowSoftness = 0.25f;
+lamps.PointLights[1].ShadowSoftness = 0.08f;
+Run("soft mixed", 640, 360, lamps);
+Run("soft mixed BGRA", 640, 360, lamps, true);
 
 void Run(string label, int width, int height, SceneLighting lighting, bool bgra = false)
 {

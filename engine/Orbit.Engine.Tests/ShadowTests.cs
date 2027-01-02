@@ -9,6 +9,61 @@ public class ShadowTests
 {
     private static SceneLighting DarkScene() => new() { Ambient = { Intensity = 0 } };
 
+    [Test]
+    public void PenumbraWidensDownstreamWithoutChangingTheLightFacingSide()
+    {
+        var scene = DarkScene();
+        var sun = new DirectionalLight(Vector2.UnitX);
+        scene.DirectionalLights.Add(sun);
+        scene.Occluders.Add(new CircleOccluder(default, 2));
+        float Sample(float x, float y) => scene.Sample(new PointF(x, y)).Illumination.X;
+
+        Assert.That(sun.ShadowSoftness, Is.Zero);
+        Assert.That(Sample(4, 2), Is.EqualTo(1));
+        sun.ShadowSoftness = 0.25f;
+        Assert.That(Sample(4, 1), Is.Zero);
+        Assert.That(Sample(4, 2), Is.EqualTo(0.5f));
+        Assert.That(Sample(4, -2), Is.EqualTo(0.5f));
+        Assert.That(Sample(4, 3), Is.EqualTo(1));
+        Assert.That(Sample(8, 1), Is.InRange(0.1f, 0.2f));
+        Assert.That(Sample(16, 0), Is.InRange(0.3f, 0.4f));
+        Assert.That(Sample(-4, 2), Is.EqualTo(1));
+        sun.CastsShadows = false;
+        Assert.That(Sample(4, 2), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void PointShadowScalesOnlyDirectLightAndOverlapsDoNotDoubleDarken()
+    {
+        var scene = DarkScene();
+        var lamp = new PointLight(new PointF(-4, 2), 16)
+        {
+            Color = Colors.Red, Falloff = LightFalloff.Linear, ShadowSoftness = 0.25f
+        };
+        scene.PointLights.Add(lamp);
+        scene.Ambient.Color = Colors.Blue;
+        scene.Ambient.Intensity = 1;
+        var sample = new PointF(4, 2);
+        scene.Occluders.Add(new CircleOccluder(default, 2));
+        scene.Occluders.Add(new CircleOccluder(default, 2));
+        Assert.That(scene.Sample(sample).Illumination, Is.EqualTo(new Vector3(0.25f, 0, 1)));
+        lamp.CastsShadows = false;
+        Assert.That(scene.Sample(sample).Illumination, Is.EqualTo(new Vector3(0.5f, 0, 1)));
+        lamp.CastsShadows = true;
+        lamp.Position = default;
+        Assert.That(scene.Attenuation(lamp, sample), Is.EqualTo(lamp.Attenuation(sample)));
+    }
+
+    [TestCase(-0.1f)]
+    [TestCase(1.1f)]
+    [TestCase(float.NaN)]
+    [TestCase(float.PositiveInfinity)]
+    public void ShadowSoftnessRejectsInvalidSlopes(float value)
+    {
+        var lamp = new PointLight(default, 2);
+        Assert.Throws<ArgumentOutOfRangeException>(() => lamp.ShadowSoftness = value);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void SolarPathMatchesGeneralForMovingLightsAndMixedAlpha(bool bgra)
@@ -40,6 +95,7 @@ public class ShadowTests
         {
             sun.Direction = new Vector2(MathF.Cos(frame), MathF.Sin(frame));
             sun.Enabled = frame != 5;
+            sun.ShadowSoftness = frame < 4 ? 0 : 0.12f;
             scene.Ambient.Intensity = frame / 8f;
             var actual = (byte[])original.Clone();
             var expected = (byte[])original.Clone();

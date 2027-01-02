@@ -55,10 +55,33 @@ lights.Occluders.Add(planet);
 
 Draw the planet separately at the same center and radius. The disk controls light and draws no pixels itself. Direction is the path of the rays. A sun on the left sends rays to the right. For a moving sun, set `sun.Direction = planetPosition - sunPosition` using two world-space vectors. Skip the update when they coincide. The setter normalizes finite nonzero directions.
 
-- Directional light has no distance falloff. Each enabled disk blocks parallel rays downstream to the edge of the world. A point light is blocked only when the segment to the sample crosses a disk interior. A tangent stays lit. A disk containing the point light or sample ignores that pair.
+- Directional light has no distance falloff. With hard shadows, each enabled disk blocks parallel rays downstream to the edge of the world. A point light is blocked only when the segment to the sample crosses a disk interior. A tangent stays lit. A disk containing the point light or sample ignores that pair.
 - A disk stays flat by default. With `ShadeAsSphere`, directional brightness inside the disk follows the positive dot product of the surface normal and the direction toward the sun. The night side still receives ambient light, visible point lights and emission. Overlapping disks use the lowest transmission for each directional light.
 - Set `CastsShadows = false` on a light to skip cast shadows. Spherical surface shading remains active. Disable the disk to remove both effects. Empty occluder lists keep directional lighting uniform.
-- The CPU compositor applies the disks to the flattened world. Foreground sprites crossing the disk receive the same shading. There is no depth buffer, soft edge or automatic sprite silhouette. Keep HUD elements outside the world. Shadow work scales with the number of disks per light per affected pixel.
+- The CPU compositor applies the disks to the flattened world. Foreground sprites crossing the disk receive the same shading. There is no depth buffer or automatic sprite silhouette. Keep HUD elements outside the world. Shadow work scales with the number of disks per light per affected pixel.
+
+## Soft shadows (O17)
+
+Point and directional lights default to hard edges. Set `ShadowSoftness` independently
+on each light. Orbit uses the following value for its moving sun.
+
+```csharp
+sun.ShadowSoftness = 0.12f;
+var lamp = new PointLight(new PointF(100, 80), 240) { ShadowSoftness = 0.08f };
+lights.PointLights.Add(lamp);
+```
+
+The setting is a finite number from 0 to 1. At 100 world units behind the
+blocker center, 0.12 gives a transition extending 12 units to either side
+of the hard shadow edge. The transition widens along the ray and narrows near
+the blocker. At long distances the two edges can overlap and the fully dark
+core disappears. This approximates a broad light source with smooth curves.
+It does not blur sprites or change spherical shading, ambient light or emission.
+
+For point lights, the blocker center must project between the light and sample.
+A disk containing either endpoint is ignored. Overlapping blockers use the
+lowest visibility per light. Set `ShadowSoftness = 0` to restore hard edges
+or `CastsShadows = false` to disable cast shadows.
 
 ## Coordinates and math
 

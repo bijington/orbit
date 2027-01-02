@@ -55,12 +55,15 @@ public sealed class CircleOccluder
             return ShadeAsSphere ? (float)Math.Clamp(-along / Radius, 0, 1) : 1;
         }
 
+        if (!light.CastsShadows || along <= 0) return 1;
         double across = dx * direction.Y - dy * direction.X;
-        return light.CastsShadows && along > 0 && across * across < radiusSquared ? 0 : 1;
+        if (light.ShadowSoftness == 0) return across * across < radiusSquared ? 0 : 1;
+        return Visibility(Math.Abs(across), along * light.ShadowSoftness);
     }
 
-    internal bool Blocks(PointF sample, PointF source)
+    internal float Transmission(PointF sample, PointLight light)
     {
+        var source = light.Position;
         double x = (double)Center.X - sample.X;
         double y = (double)Center.Y - sample.Y;
         double radiusSquared = (double)Radius * Radius;
@@ -69,7 +72,7 @@ public sealed class CircleOccluder
         // Ignore a disk containing either endpoint, including a lamp's own housing.
         if (x * x + y * y <= radiusSquared || sx * sx + sy * sy <= radiusSquared)
         {
-            return false;
+            return 1;
         }
 
         double dx = (double)source.X - sample.X;
@@ -77,6 +80,25 @@ public sealed class CircleOccluder
         double lengthSquared = dx * dx + dy * dy;
         double along = x * dx + y * dy;
         double across = x * dy - y * dx;
-        return along > 0 && along < lengthSquared && across * across < radiusSquared * lengthSquared;
+        if (along <= 0 || along >= lengthSquared) return 1;
+        if (light.ShadowSoftness == 0) return across * across < radiusSquared * lengthSquared ? 0 : 1;
+        double length = Math.Sqrt(lengthSquared);
+        return Visibility(Math.Abs(across) / length, along / length * light.ShadowSoftness);
+    }
+
+    // The two smooth transitions meet when the full shadow disappears.
+    private float Visibility(double edge, double spread)
+    {
+        double distance = edge - Radius;
+        if (distance >= spread) return 1;
+        if (distance <= -spread) return 0;
+        double near = Smooth(distance);
+        return (float)(spread <= Radius + edge ? near : near + Smooth(-edge - Radius));
+
+        double Smooth(double offset)
+        {
+            double t = Math.Clamp(0.5 + 0.5 * offset / spread, 0, 1);
+            return t * t * (3 - 2 * t);
+        }
     }
 }

@@ -88,3 +88,24 @@ All four comparisons preserved alpha and stayed within one RGB level of the gene
 The reusable 16 KiB parameter buffer contains 1,024 four-float records. Three hold the header. Each enabled disk consumes one record and each enabled directional light, point light or emissive region consumes two. Disabled entries consume no records. Capacity is a storage limit, not a performance target. Shadow cost grows with both light and disk counts.
 
 The complete frame goes to the CPU if packing exceeds capacity, if a disk or lamp has either center coordinate outside ±100,000,000 or a radius outside 10⁻⁸ to 10⁸, or if a contributing intensity exceeds 10³⁰. The surface can use Metal again on the next eligible draw. A Metal initialization or execution exception instead switches that surface to the CPU for its remaining lifetime. The CPU source bitmap remains intact until the command completes.
+
+## O17 soft shadow cost
+
+On Apple M1, Mac Catalyst ARM64 Release, the 1046 × 753 solar benchmark
+used identical inputs except for the sun's [shadow softness](lighting-model.md#soft-shadows-o17).
+One 40-sample run of the final implementation gave these median lighting times.
+
+| Lighting path | Hard edges | Softness 0.12 |
+| --- | ---: | ---: |
+| CPU | 5.431 ms | 6.744 ms |
+| Metal with CPU buffers | 1.062 ms | 1.025 ms |
+| Skia with GPU textures | 0.527 ms | 0.519 ms |
+
+The CPU spent about 1.3 ms more on the soft shadow. GPU differences were
+small enough to treat as timing variation. The benchmark checked hard and
+soft solar and mixed-light frames against the general CPU compositor, allowing
+one byte level of RGB deviation and requiring identical alpha. All 50 checks
+passed, including BGRA and fallback recovery. In a separate Orbit gameplay run
+with the GPU path and soft shadows, the first four 120-interval batches after
+warmup averaged 13.34 ms between draws. Device and scene complexity affect
+these results.

@@ -10,7 +10,7 @@ public enum LightFalloff
 }
 
 /// <summary>A circular light in world coordinates.</summary>
-public sealed class PointLight : LightSource
+public sealed class PointLight : DirectLight
 {
     /// <summary>Creates a light at the given world position with a positive radius.</summary>
     public PointLight(PointF position, float radius)
@@ -59,9 +59,6 @@ public sealed class PointLight : LightSource
             field = value;
         }
     }
-
-    /// <summary>Whether circular blockers cast shadows from this light.</summary>
-    public bool CastsShadows { get; set; } = true;
 
     internal float Attenuation(PointF point)
     {
