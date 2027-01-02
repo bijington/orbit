@@ -1,19 +1,17 @@
-﻿using Orbit.Engine;
-using Orbit.GameObjects;
+﻿using Orbit.GameObjects;
 
 namespace Orbit.Scenes;
 
-public class HomeScene : GameScene
+public class HomeScene : OrbitalScene
 {
     public HomeScene(
         Ship ship,
         Sun sun,
         Planet planet,
         VersionOverlay versionOverlay)
+        : base(sun, planet, versionOverlay)
     {
-        Add(sun);
         Add(ship);
         Add(planet);
-        Add(versionOverlay);
     }
 }

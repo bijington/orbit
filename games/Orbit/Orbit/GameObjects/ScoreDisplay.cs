@@ -62,7 +62,7 @@ public class ScoreDisplay : GameObject
         }
         if (change != 0)
         {
-            alpha -= (float)millisecondsSinceLastUpdate;
+            alpha = Math.Max(0, alpha - (float)millisecondsSinceLastUpdate / 1000);
         }
         if (alpha == 0)
         {

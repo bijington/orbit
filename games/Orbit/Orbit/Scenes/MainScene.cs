@@ -1,9 +1,10 @@
-﻿using Orbit.Engine;
+﻿using Orbit.Scenes;
+using Orbit.Engine;
 using Orbit.GameObjects;
 
 namespace Orbit;
 
-public class MainScene : GameScene
+public class MainScene : OrbitalScene
 {
     public MainScene(
         Ship ship,
@@ -14,15 +15,14 @@ public class MainScene : GameScene
         AsteroidLauncher asteroidLauncher,
         VersionOverlay versionOverlay,
         ScoreDisplay scoreDisplay)
+        : base(sun, planet, versionOverlay)
     {
-        Add(sun);
         Add(ship);
         Add(asteroidLauncher);
         Add(planet);
-        Add(batteryLevelIndicator);
-        Add(planetHealthIndicator);
-        Add(versionOverlay);
-        Add(scoreDisplay);
+        Hud.Add(batteryLevelIndicator);
+        Hud.Add(planetHealthIndicator);
+        Hud.Add(scoreDisplay);
     }
 
     private RectF viewport;

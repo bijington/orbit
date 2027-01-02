@@ -17,7 +17,6 @@ public class Planet : GameObject
 
     public Planet(
         IGameSceneManager gameSceneManager,
-        Shadow shadow,
         IVibration vibration,
         SettingsManager settingsManager)
     {
@@ -25,13 +24,11 @@ public class Planet : GameObject
         this.gameSceneManager = gameSceneManager;
         this.vibration = vibration;
         this.settingsManager = settingsManager;
-        Add(shadow);
-
-        shadow.Planet = this;
     }
 
+    public CircleOccluder Occluder { get; } = new(default, 1) { ShadeAsSphere = true };
 
-    internal void Layout(RectF dimensions)
+    public void Layout(RectF dimensions)
     {
         var size = Math.Min(dimensions.Width, dimensions.Height) / 6;
 
@@ -40,15 +37,14 @@ public class Planet : GameObject
             dimensions.Center.Y - size,
             size * 2,
             size * 2);
+
+        Occluder.Center = Bounds.Center;
+        Occluder.Radius = size;
     }
 
     public override void Render(ICanvas canvas, RectF dimensions)
     {
-        base.Render(canvas, dimensions);
-        
         canvas.Rotate(angle, dimensions.Center.X, dimensions.Center.Y);
-
-        Layout(dimensions);
         canvas.DrawImage(image, Bounds.X, Bounds.Y, Bounds.Width, Bounds.Height);
 
         if (settingsManager.ShowDebug)
