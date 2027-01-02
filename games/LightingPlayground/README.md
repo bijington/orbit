@@ -14,7 +14,17 @@ You can also open the project in your IDE and select Android, iOS or Windows on 
 * **Solar eclipse** uses a directional light and a spherical occluder. Drag the sun or planet to move the day–night boundary. The images come from the Orbit game.
 * **Animate** moves the light. Dragging a handle pauses motion. **Reset** restores the current preset.
 
-Switch between MAUI Graphics (the default), Skia CPU and Skia GPU while keeping the same scene. The footer reports the rendering path, including GPU readback or CPU fallback, and a cumulative frame count. Use that count to check that rendering is active. It does not measure frames per second.
+Switch between MAUI Graphics (the default), Skia CPU and Skia GPU while keeping the same scene. The footer samples completed draws every 750 ms. Choose **Animate** for live FPS and frame timings. A still scene only redraws on demand, so its last sample is not a sustained frame rate.
+
+## Compare renderers
+
+Choose a preset, adjust the controls and press **Compare renderers** with lighting enabled. The playground pauses motion, keeps the scene fixed and requests redraws every 8 ms. Each renderer gets 12 warm-up draws followed by 90 measured draws. The comparison restores your renderer and animation state. Cancel with the same button or resize the preview to stop a run.
+
+* FPS counts draw callbacks per elapsed second. Dispatcher scheduling, display cadence and coalesced redraw requests can limit it.
+* Average and p95 measure time spent in the draw call, including synchronous waits. The 95th percentile is the 86th fastest of 90 draws. GPU commands may still be executing after the call returns.
+* Check whether GPU rendering was direct, required readback or fell back to CPU before comparing results.
+
+Use Release builds on the same device, with the same window size and controls. Repeat each run and keep the app in the foreground. The [performance notes](../../docs/lighting-performance.md) distinguish full draws from lighting-only measurements.
 
 ## Use the settings in your game
 

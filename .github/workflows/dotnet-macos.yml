@@ -4,7 +4,6 @@ on:
   push:
     branches: [ "main" ]
   pull_request:
-    branches: [ "main" ]
 
 jobs:
   build:
@@ -38,4 +37,10 @@ jobs:
     - name: Build tests
       run: dotnet build engine/Orbit.Engine.Tests/Orbit.Engine.Tests.csproj --no-restore -c Release
     - name: Run tests
-      run: dotnet test engine/Orbit.Engine.Tests/Orbit.Engine.Tests.csproj --no-restore
+      run: dotnet test engine/Orbit.Engine.Tests/Orbit.Engine.Tests.csproj --no-restore -c Release
+    - name: Test Platformer
+      run: dotnet test games/Platformer.Tests -c Release
+    - name: Test benchmark reporting
+      run: dotnet test games/LightingPlayground.Tests -c Release
+    - name: Build lighting playground
+      run: dotnet build games/LightingPlayground/LightingPlayground.csproj -c Release -f net11.0-maccatalyst

@@ -1,3 +1,4 @@
+using Stopwatch = System.Diagnostics.Stopwatch;
 using Orbit.Engine;
 
 namespace LightingPlayground;
@@ -12,13 +13,26 @@ public sealed class PlaygroundPage : ContentPage
     private readonly Grid stage = new() { BackgroundColor = Ink };
     private readonly ScrollView inspector = new();
     private readonly VerticalStackLayout options = new() { Spacing = 12, Padding = 18 };
-    private readonly Label status = Caption("", 13, Mint);
+    private readonly Label status = Caption("MAUI · Idle", 13, Mint);
     private readonly Label hint = Caption("", 14, Muted);
     private readonly Button animate = ActionButton("Animate");
     private readonly IGameSceneManager manager;
     private readonly PlaygroundScene scene;
     private readonly IDispatcherTimer timer;
-    private RenderStatistics previous;
+    private const int Frames = 90;
+    private static readonly RendererChoice[] Choices = Enum.GetValues<RendererChoice>();
+    private static readonly string[] Names = Choices.Select(choice => choice switch
+    {
+        RendererChoice.Maui => "MAUI",
+        RendererChoice.SkiaCpu => "Skia CPU",
+        RendererChoice.SkiaGpu => "Skia GPU",
+        _ => throw new ArgumentOutOfRangeException(nameof(choice))
+    }).ToArray();
+    private readonly Button compare = ActionButton("Compare renderers");
+    private readonly FrameSample sample = new(512);
+    private CancellationTokenSource comparison;
+    private int warmup;
+    private string result;
     private int renderer;
     private bool playing;
     private bool? narrow;
@@ -79,9 +93,12 @@ public sealed class PlaygroundPage : ContentPage
         stage.Add(view);
         preview.Add(stage, 0, 1);
         preview.Add(hint, 0, 2);
-        preview.Add(Segments(["MAUI", "Skia CPU", "Skia GPU"], 0, SelectRenderer), 0, 3);
+        var renderers = Segments(Names, 0, SelectRenderer);
+        preview.Add(renderers, 0, 3);
         preview.Add(status, 0, 4);
-        inspector.Content = options;
+        compare.Clicked += async (_, _) => await Compare(header, toolbar, renderers);
+        inspector.Content = new VerticalStackLayout { Children = { compare, options } };
+        view.FrameDrawn += OnDraw;
         inspector.BackgroundColor = Panel;
         body.Add(preview);
         body.Add(inspector);
@@ -90,6 +107,7 @@ public sealed class PlaygroundPage : ContentPage
         root.Add(body, 0, 1);
         body.SizeChanged += (_, _) =>
         {
+            comparison?.Cancel();
             bool stacked = body.Width < 740 && body.Height > body.Width;
             if (narrow == stacked) return;
             narrow = stacked;
@@ -102,16 +120,17 @@ public sealed class PlaygroundPage : ContentPage
         SelectScene(false);
 
         timer = Dispatcher.CreateTimer();
-        timer.Interval = TimeSpan.FromMilliseconds(350);
+        timer.Interval = TimeSpan.FromMilliseconds(750);
         timer.Tick += (_, _) => Report();
-        Loaded += (_, _) => timer.Start();
-        Unloaded += (_, _) => timer.Stop();
+        Loaded += (_, _) => { ResetSample(); timer.Start(); };
+        Unloaded += (_, _) => { comparison?.Cancel(); timer.Stop(); };
     }
 
     private void SetPlaying(bool value)
     {
         if (value == playing) return;
         playing = value;
+        if (playing) ResetSample();
         if (playing) manager.Start();
         else manager.Pause();
         animate.Text = playing ? "Pause" : "Animate";
@@ -120,37 +139,113 @@ public sealed class PlaygroundPage : ContentPage
     private void SelectRenderer(int index)
     {
         renderer = index;
-        previous = view.RenderStatistics;
+        ResetSample();
         status.Text = "Drawing…";
-        view.WorldRendererFactory = index == 0 ? null : SkiaBuilderExtensions.CreateSkiaRenderer(index == 2);
+        view.WorldRendererFactory = Choices[index] == RendererChoice.Maui ? null : SkiaBuilderExtensions.CreateSkiaRenderer(Choices[index] == RendererChoice.SkiaGpu);
         view.Invalidate();
+    }
+
+    private void ResetSample() => sample.Reset(Stopwatch.GetTimestamp(), view.RenderStatistics);
+
+    private void OnDraw(TimeSpan duration)
+    {
+        if (comparison == null)
+        {
+            sample.Add(duration);
+            return;
+        }
+        if (warmup > 0)
+        {
+            if (--warmup == 0) ResetSample();
+            return;
+        }
+        if (result != null) return;
+        sample.Add(duration);
+        if (sample.Count == Frames)
+            result = sample.Describe(Choices[renderer], Stopwatch.GetTimestamp(), view.RenderStatistics);
     }
 
     private void Report()
     {
-        var now = view.RenderStatistics;
+        if (comparison != null)
+        {
+            status.Text = $"{renderer + 1}/{Choices.Length}   {Names[renderer]}   ·   " +
+                (warmup > 0 ? "Warming up…" : $"{sample.Count}/{Frames} frames");
+            return;
+        }
         if (view.LightingStatus == LightingStatus.Unavailable)
-        {
             status.Text = "Lighting unavailable on this surface";
+        else if (sample.Count > 0)
+            status.Text = sample.Describe(Choices[renderer], Stopwatch.GetTimestamp(), view.RenderStatistics);
+        else if (playing)
+            status.Text = $"{Names[renderer]} · 0 FPS";
+        else
+            status.Text = $"{Names[renderer]} · Idle";
+        ResetSample();
+    }
+
+    private async Task Compare(Grid header, Grid toolbar, Grid renderers)
+    {
+        if (comparison != null)
+        {
+            comparison.Cancel();
             return;
         }
-        if (renderer == 0 && !scene.Lighting.Enabled)
+        if (!scene.Lighting.Enabled)
         {
-            status.Text = "MAUI Graphics    /    lighting off";
-            previous = now;
+            await DisplayAlertAsync("Lighting disabled", "Enable lighting to compare lit frames.", "Close");
             return;
         }
-        if (now == previous) return;
-        var path = renderer switch
+        var original = renderer;
+        var resume = playing;
+        SetPlaying(false);
+        scene.EndDrag();
+        using var cancel = new CancellationTokenSource();
+        comparison = cancel;
+        header.IsEnabled = toolbar.IsEnabled = renderers.IsEnabled = options.IsEnabled = false;
+        view.InputTransparent = true;
+        compare.Text = "Cancel comparison";
+        var redraw = Dispatcher.CreateTimer();
+        redraw.Interval = TimeSpan.FromMilliseconds(8);
+        redraw.Tick += (_, _) => view.Invalidate();
+        var results = new List<string>();
+        string message;
+        try
         {
-            0 => "MAUI Graphics",
-            1 => "Skia CPU",
-            _ when now.DirectFrames > previous.DirectFrames => "GPU • direct",
-            _ when now.ReadbackFrames > previous.ReadbackFrames => "GPU • readback",
-            _ => "GPU unavailable • CPU fallback"
-        };
-        status.Text = $"{path}    /    640 × 440    /    {now.Frames:N0} frames";
-        previous = now;
+            redraw.Start();
+            for (int i = 0; i < Names.Length; i++)
+            {
+                warmup = 12;
+                result = null;
+                SelectRenderer(i);
+                Report();
+                var start = Stopwatch.GetTimestamp();
+                while (result == null)
+                {
+                    await Task.Delay(40, cancel.Token);
+                    if (view.LightingStatus == LightingStatus.Unavailable)
+                        throw new InvalidOperationException("Lighting unavailable on this surface.");
+                    if (Stopwatch.GetElapsedTime(start).TotalSeconds > 30)
+                        throw new TimeoutException($"{Names[i]} did not complete within 30 seconds.");
+                }
+                results.Add(result);
+            }
+            message = string.Join("\n\n", results);
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception error) { message = error.Message; }
+        finally
+        {
+            redraw.Stop();
+            comparison = null;
+            SelectRenderer(original);
+            header.IsEnabled = toolbar.IsEnabled = renderers.IsEnabled = options.IsEnabled = true;
+            view.InputTransparent = false;
+            compare.Text = "Compare renderers";
+            if (resume && IsLoaded) SetPlaying(true);
+        }
+        if (IsLoaded)
+            await DisplayAlertAsync($"{(scene.Solar ? "Solar eclipse" : "Twin lights")} · {Frames} frames each", message, "Close");
     }
 
     private void SelectScene(bool solar)

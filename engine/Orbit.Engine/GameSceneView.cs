@@ -17,6 +17,14 @@ public class GameSceneView : GraphicsView
         Unloaded += (_, _) => AttachWindow(null);
     }
 
+    /// <summary>
+    /// Elapsed time inside a lighting or custom renderer draw, reported on the UI thread.
+    /// Includes CPU submission and synchronous waits, excludes asynchronous GPU completion.
+    /// </summary>
+    public event Action<TimeSpan> FrameDrawn;
+
+    internal Action<TimeSpan> FrameObserver => FrameDrawn;
+
     private Window observedWindow;
     internal bool RenderingSuspended { get; private set; }
     internal RenderCounters Counters { get; } = new();
