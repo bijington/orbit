@@ -7,6 +7,8 @@
   <ItemGroup>
     <!-- Test the sample's motion without requiring a platform UI host. -->
     <Compile Include="../Platformer/JumpMotion.cs" Link="JumpMotion.cs" />
+    <Compile Include="../Platformer/GameScenes/LightingDemo.cs" Link="LightingDemo.cs" />
+    <ProjectReference Include="../../engine/Orbit.Engine/Orbit.Engine.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.4.0" />
     <PackageReference Include="NUnit" Version="3.13.3" />
     <PackageReference Include="NUnit3TestAdapter" Version="4.3.0" />

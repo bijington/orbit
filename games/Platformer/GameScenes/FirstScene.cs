@@ -10,6 +10,9 @@ public class FirstScene : GameScene
 {
     private readonly SettingsService settingsService;
     private readonly IImage tile;
+    private static readonly Color Iron = Color.FromArgb("#272336");
+    private static readonly Color Steel = Color.FromArgb("#675D7D");
+    internal LightingDemo Demo { get; } = new();
     
     public FirstScene(
         PinkMan pinkMan,
@@ -18,6 +21,7 @@ public class FirstScene : GameScene
     {
         this.settingsService = settingsService;
         
+        Lighting = Demo.Lighting;
         Add(pinkMan);
         Add(floorTile);
         
@@ -44,6 +48,11 @@ public class FirstScene : GameScene
             }   
         }
 
+        foreach (var bulb in Demo.Lighting.EmissiveRegions)
+        {
+            DrawLamp(canvas, bulb.Bounds);
+        }
+
         if (this.settingsService.ShowDebug)
         {
             canvas.FontSize = 50;
@@ -56,5 +65,22 @@ public class FirstScene : GameScene
         }
         
         base.Render(canvas, dimensions);
+    }
+
+    private static void DrawLamp(ICanvas canvas, RectF bulb)
+    {
+        float x = bulb.Center.X;
+        float y = bulb.Center.Y;
+        canvas.FillColor = Iron;
+        canvas.FillRectangle(x - 2, 0, 4, y - 22);
+        canvas.FillRectangle(x - 8, y - 24, 16, 8);
+        canvas.FillRectangle(x - 16, y - 16, 32, 6);
+        canvas.FillRectangle(x - 24, y - 10, 48, 6);
+        canvas.FillRectangle(x - 16, y - 4, 32, 14);
+        canvas.FillColor = Steel;
+        canvas.FillRectangle(x - 12, y - 16, 16, 4);
+        canvas.FillRectangle(x - 20, y - 10, 40, 2);
+        canvas.FillColor = Colors.White;
+        canvas.FillRectangle(bulb);
     }
 }
