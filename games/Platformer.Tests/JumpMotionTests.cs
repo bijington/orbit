@@ -4,6 +4,17 @@ namespace Platformer.Tests;
 
 public class JumpMotionTests
 {
+    [TestCase(30)]
+    [TestCase(120)]
+    public void JumpHeightDependsOnElapsedTime(int rate)
+    {
+        var motion = new JumpMotion();
+        var reference = new JumpMotion();
+        for (int i = 0; i < rate / 5; i++) motion.Update(true, 1000d / rate);
+        for (int i = 0; i < 12; i++) reference.Update(true);
+        Assert.That(motion.Height, Is.EqualTo(reference.Height));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void LandsAndCanJumpAgain(bool hold)

@@ -124,7 +124,7 @@ public class PinkMan : GameObject
         }
 
         var input = playerStateManager.State;
-        motion.Update(input.HasFlag(CharacterState.Jumping));
+        motion.Update(input.HasFlag(CharacterState.Jumping), millisecondsSinceLastUpdate);
         var moving = (input & (CharacterState.MovingRight | CharacterState.MovingLeft)) != 0;
         SetSprite(motion.IsAirborne ? null : (moving ? runSprite : idleSprite));
 

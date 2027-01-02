@@ -9,15 +9,25 @@ internal sealed class JumpMotion
     public float Height { get; private set; }
     public bool IsAirborne => Height > 0;
 
-    public void Update(bool pressed)
+    private double steps;
+    private bool queued;
+
+    public void Update(bool pressed, double elapsed = 1000d / 60)
     {
         if (pressed && !wasPressed && !IsAirborne)
         {
-            velocity = 0.04f;
+            queued = true;
         }
 
         wasPressed = pressed;
-        Height = Math.Max(0, Height + velocity);
-        velocity = IsAirborne ? velocity - 0.004f : 0;
+        steps += Math.Clamp(elapsed, 0, 250) * 60 / 1000;
+        while (steps >= 1)
+        {
+            steps--;
+            if (queued) velocity = 0.04f;
+            queued = false;
+            Height = Math.Max(0, Height + velocity);
+            velocity = IsAirborne ? velocity - 0.004f : 0;
+        }
     }
 }
