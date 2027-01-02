@@ -6,24 +6,25 @@ namespace Platformer.GameObjects;
 
 public class FloorTile : GameObject
 {
+    private const int TileSize = 64;
     private readonly IImage image;
+
+    internal static float Top(RectF dimensions) => dimensions.Height - TileSize;
 
     public FloorTile()
     {
         image = LoadImage("floor.png");
-
-        this.Bounds = new RectF(0, 0, 64, 64);
     }
 
     public override void Render(ICanvas canvas, RectF dimensions)
     {
-        const float tileWidth = 64;
+        Bounds = new RectF(0, Top(dimensions), dimensions.Width, TileSize);
         
-        var columns = Math.Ceiling(dimensions.Width / tileWidth);
+        var columns = Math.Ceiling(dimensions.Width / TileSize);
         
         for (int i = 0; i < columns; i++)
         {
-            canvas.DrawImage(image, i * tileWidth, dimensions.Height - tileWidth, tileWidth, tileWidth);   
+            canvas.DrawImage(image, i * TileSize, Bounds.Top, TileSize, TileSize);
         }
 
         base.Render(canvas, dimensions);
