@@ -104,8 +104,8 @@ public class GameSceneManager : IGameSceneManager, IDisposable
 
         CurrentScene = gameScene;
 
+        if (this.gameSceneView != gameSceneView) suspended = false;
         this.gameSceneView = gameSceneView;
-        suspended = false;
         gameSceneView.Loaded += OnLoaded;
         gameSceneView.Unloaded += OnUnloaded;
         gameSceneView.Scene = gameScene;
@@ -143,7 +143,7 @@ public class GameSceneManager : IGameSceneManager, IDisposable
         State = GameState.Loaded;
     }
 
-    private void OnLoaded(object sender, EventArgs e)
+    internal void OnLoaded(object sender, EventArgs e)
     {
         if (suspended)
         {
@@ -152,7 +152,7 @@ public class GameSceneManager : IGameSceneManager, IDisposable
         }
     }
 
-    private void OnUnloaded(object sender, EventArgs e)
+    internal void OnUnloaded(object sender, EventArgs e)
     {
         suspended = true;
         StopClock();

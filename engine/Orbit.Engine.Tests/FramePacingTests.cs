@@ -59,6 +59,30 @@ public class FramePacingTests
     }
 
     [Test]
+    public void ReplacementOnDetachedViewWaitsForReload()
+    {
+        var clocks = new List<Subscription>();
+        using var manager = new GameSceneManager((_, tick) =>
+        {
+            var clock = new Subscription(tick);
+            clocks.Add(clock);
+            return clock;
+        }, MockServiceScopeFactory.ThatProvides(() => MockServiceScope.WithServiceProvider(
+            MockServiceProvider.ThatProvides((typeof(Probe), () => new Probe())))));
+        var view = new GameSceneView();
+        manager.LoadScene<Probe>(view);
+        manager.Start();
+        manager.OnUnloaded(view, EventArgs.Empty);
+        manager.LoadScene<Probe>(view);
+        manager.Start();
+        Assert.That(clocks.Count, Is.EqualTo(1));
+        Assert.That(clocks[0].Stopped, Is.True);
+        manager.OnLoaded(view, EventArgs.Empty);
+        Assert.That(clocks.Count, Is.EqualTo(2));
+        Assert.That(clocks[1].Stopped, Is.False);
+    }
+
+    [Test]
     public void RestartAndReplacementIgnoreQueuedCallbacks()
     {
         var subscriptions = new List<Subscription>();
