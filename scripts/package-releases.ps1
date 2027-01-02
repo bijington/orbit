@@ -1,7 +1,8 @@
 param (
-    [string]$Directory,
+    [string]$Directory = (Join-Path $PSScriptRoot '../engine'),
     [string]$Version,
-    [string]$ApiKey
+    [string]$ApiKey,
+    [switch]$ListOnly
 )
 
 $ProjectFilter = "*.csproj"
@@ -16,23 +17,26 @@ if ($Version -like "v*") {
     $ProjectFilter = "Orbit.Engine.csproj"
 }
 
-Get-ChildItem -Path $Directory -Recurse -Filter $ProjectFilter |
-    Where-Object { $_.Name -notlike "*Test*" -and $_.FullName -notmatch "games" } |
-    ForEach-Object {
-        Write-Host "Restoring $($_.FullName)"
-        dotnet restore $_
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$projects = @(Get-ChildItem -Path $Directory -Recurse -Filter $ProjectFilter -File |
+    Where-Object { $_.Name -in 'Orbit.Engine.csproj', 'Orbit.Input.csproj' })
+if (!$projects.Count) { throw "No release projects found in $Directory" }
+if ($ListOnly) { $projects.Name; return }
 
-        Write-Host "Building $($_.FullName)"
-        dotnet build --configuration Release --no-restore $_ /p:Version=$Version
-
-        Write-Host "Packing $($_.FullName)"
-        dotnet pack $_ -c Release /p:Version=$Version --no-build --output .
-
-        $PackageWithVersion = "Bijington.$($_.Directory.Name).$Version"
-
-        Write-Host "Pushing $PackageWithVersion.nupkg"
-        dotnet nuget push "$PackageWithVersion.nupkg" -s https://api.nuget.org/v3/index.json -k $ApiKey
-
-        Write-Host "Pushing $PackageWithVersion.snupkg"
-        dotnet nuget push "$PackageWithVersion.snupkg" -s https://api.nuget.org/v3/index.json -k $ApiKey
+$output = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))
+$packages = foreach ($project in $projects) {
+    dotnet pack $project.FullName -c Release -p:GeneratePackageOnBuild=false "-p:Version=$Version" -o $output.FullName | Out-Host
+    foreach ($extension in 'nupkg', 'snupkg') {
+        $file = Join-Path $output.FullName "Bijington.$($project.BaseName).$Version.$extension"
+        $archive = [IO.Compression.ZipFile]::OpenRead($file)
+        try {
+            if (!$archive.Entries.Count) { throw "Empty package $file" }
+        } finally { $archive.Dispose() }
+        $file
     }
+}
+
+foreach ($package in $packages) {
+    dotnet nuget push $package -s https://api.nuget.org/v3/index.json -k $ApiKey
+}
