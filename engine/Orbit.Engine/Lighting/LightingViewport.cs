@@ -2,6 +2,17 @@ namespace Orbit.Engine;
 
 internal readonly record struct LightingViewport(int Width, int Height, RectF Destination)
 {
+    internal bool TryMap(PointF point, out PointF world)
+    {
+        world = default;
+        if (!float.IsFinite(point.X) || !float.IsFinite(point.Y) ||
+            point.X < Destination.Left || point.X >= Destination.Right ||
+            point.Y < Destination.Top || point.Y >= Destination.Bottom) return false;
+        world = new((point.X - Destination.X) * Width / Destination.Width,
+            (point.Y - Destination.Y) * Height / Destination.Height);
+        return true;
+    }
+
     public static LightingViewport Fit(SizeF view, SizeF? logical)
     {
         var size = logical ?? new SizeF(MathF.Ceiling(view.Width), MathF.Ceiling(view.Height));

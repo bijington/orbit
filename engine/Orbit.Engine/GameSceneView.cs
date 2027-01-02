@@ -86,6 +86,24 @@ public class GameSceneView : GraphicsView
         }
     }
 
+    /// <summary>
+    /// Converts a view-local touch to scene coordinates. Returns false before layout
+    /// or inside the margins of an aspect-fitted world.
+    /// </summary>
+    public bool TryGetWorldPoint(PointF point, out PointF world)
+    {
+        world = default;
+        if (!(Width > 0 && Height > 0)) return false;
+        var logical = (Scene as GameScene)?.Lighting?.LogicalSize;
+        if (logical == null)
+        {
+            if (!(point.X >= 0 && point.X < Width && point.Y >= 0 && point.Y < Height)) return false;
+            world = point;
+            return true;
+        }
+        return LightingViewport.Fit(new SizeF((float)Width, (float)Height), logical).TryMap(point, out world);
+    }
+
     private IGameScene scene;
     private SceneRenderer renderer;
 

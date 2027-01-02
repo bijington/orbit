@@ -1,0 +1,257 @@
+using Orbit.Engine;
+
+namespace LightingPlayground;
+
+public sealed class PlaygroundPage : ContentPage
+{
+    private static readonly Color Ink = Color.FromArgb("#10141E"), Panel = Color.FromArgb("#191F2D"),
+        Track = Color.FromArgb("#30394D"), Text = Color.FromArgb("#F4F6FF"),
+        Muted = Color.FromArgb("#AAB6CF"), Mint = Color.FromArgb("#78E6C6");
+    private readonly GameSceneView view = new();
+    private readonly Grid body = new() { RowSpacing = 14, ColumnSpacing = 18 };
+    private readonly Grid stage = new() { BackgroundColor = Ink };
+    private readonly ScrollView inspector = new();
+    private readonly VerticalStackLayout options = new() { Spacing = 12, Padding = 18 };
+    private readonly Label status = Caption("", 13, Mint);
+    private readonly Label hint = Caption("", 14, Muted);
+    private readonly Button animate = ActionButton("Animate");
+    private readonly IGameSceneManager manager;
+    private readonly PlaygroundScene scene;
+    private readonly IDispatcherTimer timer;
+    private RenderStatistics previous;
+    private int renderer;
+    private bool playing;
+    private bool? narrow;
+
+    public PlaygroundPage(IGameSceneManager manager)
+    {
+        this.manager = manager;
+        BackgroundColor = Ink;
+        manager.LoadScene<PlaygroundScene>(view);
+        scene = (PlaygroundScene)view.Scene;
+        if (manager is GameSceneManager engine) engine.FrameRate = 30;
+
+        view.StartInteraction += (_, e) =>
+        {
+            if (e.Touches.Length > 0 && view.TryGetWorldPoint(e.Touches[0], out var p) && scene.BeginDrag(p))
+                SetPlaying(false);
+        };
+        view.DragInteraction += (_, e) =>
+        {
+            if (e.Touches.Length > 0 && view.TryGetWorldPoint(e.Touches[0], out var p))
+            {
+                scene.Move(p);
+                view.Invalidate();
+            }
+        };
+        view.EndInteraction += (_, _) => scene.EndDrag();
+        view.CancelInteraction += (_, _) => scene.EndDrag();
+
+        var reset = ActionButton("Reset");
+        reset.Clicked += (_, _) => SelectScene(scene.Solar);
+        var copy = ActionButton("Copy C#", true);
+        copy.Clicked += async (_, _) =>
+        {
+            try
+            {
+                await Clipboard.Default.SetTextAsync(scene.Export());
+                copy.Text = "Copied";
+                await Task.Delay(1500);
+            }
+            catch (Exception error)
+            {
+                await DisplayAlertAsync("Copy failed", error.Message, "Close");
+            }
+            finally { copy.Text = "Copy C#"; }
+        };
+
+        var header = new Grid { ColumnDefinitions = Columns(GridLength.Star, GridLength.Auto, GridLength.Auto), ColumnSpacing = 8 };
+        header.Add(Caption("Lighting playground", 24, Text, true));
+        header.Add(reset, 1);
+        header.Add(copy, 2);
+        var presets = Segments(["Twin lights", "Solar eclipse"], 0, i => SelectScene(i == 1));
+        animate.Clicked += (_, _) => SetPlaying(!playing);
+        var toolbar = new Grid { ColumnDefinitions = Columns(GridLength.Star, GridLength.Auto), ColumnSpacing = 12 };
+        toolbar.Add(presets);
+        toolbar.Add(animate, 1);
+        var preview = new Grid { RowDefinitions = Rows(GridLength.Auto, GridLength.Star, GridLength.Auto, GridLength.Auto, GridLength.Auto), RowSpacing = 12 };
+        preview.Add(toolbar);
+        stage.Add(view);
+        preview.Add(stage, 0, 1);
+        preview.Add(hint, 0, 2);
+        preview.Add(Segments(["MAUI", "Skia CPU", "Skia GPU"], 0, SelectRenderer), 0, 3);
+        preview.Add(status, 0, 4);
+        inspector.Content = options;
+        inspector.BackgroundColor = Panel;
+        body.Add(preview);
+        body.Add(inspector);
+        var root = new Grid { RowDefinitions = Rows(GridLength.Auto, GridLength.Star), RowSpacing = 18, Padding = 20 };
+        root.Add(header);
+        root.Add(body, 0, 1);
+        body.SizeChanged += (_, _) =>
+        {
+            bool stacked = body.Width < 740 && body.Height > body.Width;
+            if (narrow == stacked) return;
+            narrow = stacked;
+            body.ColumnDefinitions = stacked ? Columns(GridLength.Star) : Columns(GridLength.Star, new GridLength(body.Width < 740 ? 235 : 286));
+            body.RowDefinitions = stacked ? Rows(new GridLength(1.35, GridUnitType.Star), GridLength.Star) : Rows(GridLength.Star);
+            Grid.SetRow(inspector, stacked ? 1 : 0);
+            Grid.SetColumn(inspector, stacked ? 0 : 1);
+        };
+        Content = root;
+        SelectScene(false);
+
+        timer = Dispatcher.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(350);
+        timer.Tick += (_, _) => Report();
+        Loaded += (_, _) => timer.Start();
+        Unloaded += (_, _) => timer.Stop();
+    }
+
+    private void SetPlaying(bool value)
+    {
+        if (value == playing) return;
+        playing = value;
+        if (playing) manager.Start();
+        else manager.Pause();
+        animate.Text = playing ? "Pause" : "Animate";
+    }
+
+    private void SelectRenderer(int index)
+    {
+        renderer = index;
+        previous = view.RenderStatistics;
+        status.Text = "Drawing…";
+        view.WorldRendererFactory = index == 0 ? null : SkiaBuilderExtensions.CreateSkiaRenderer(index == 2);
+        view.Invalidate();
+    }
+
+    private void Report()
+    {
+        var now = view.RenderStatistics;
+        if (view.LightingStatus == LightingStatus.Unavailable)
+        {
+            status.Text = "Lighting unavailable on this surface";
+            return;
+        }
+        if (renderer == 0 && !scene.Lighting.Enabled)
+        {
+            status.Text = "MAUI Graphics    /    lighting off";
+            previous = now;
+            return;
+        }
+        if (now == previous) return;
+        var path = renderer switch
+        {
+            0 => "MAUI Graphics",
+            1 => "Skia CPU",
+            _ when now.DirectFrames > previous.DirectFrames => "GPU • direct",
+            _ when now.ReadbackFrames > previous.ReadbackFrames => "GPU • readback",
+            _ => "GPU unavailable • CPU fallback"
+        };
+        status.Text = $"{path}    /    640 × 440    /    {now.Frames:N0} frames";
+        previous = now;
+    }
+
+    private void SelectScene(bool solar)
+    {
+        SetPlaying(false);
+        scene.Reset(solar);
+        hint.Text = solar ? "Drag the sun or planet to change the light direction." : "Drag either light or the central blocker.";
+        options.Clear();
+        options.Add(Caption("SCENE CONTROLS", 12, Mint, true));
+        Toggle("Lighting", true, value => scene.Lighting.Enabled = value);
+        Toggle("Cast shadows", scene.Shadows, value => scene.Shadows = value);
+        if (!solar) Toggle("Blue light", scene.SecondLight, value => scene.SecondLight = value);
+        Control("Intensity", 0, 5, scene.Power, value => scene.Power = value);
+        Control("Ambient", 0, 1, scene.Lighting.Ambient.Intensity, value => scene.Lighting.Ambient.Intensity = value);
+        Control("Shadow softness", 0, 1, scene.Softness, value => scene.Softness = value);
+        if (!solar) Control("Light radius", 100, 720, scene.Range, value => scene.Range = value);
+        Control(solar ? "Planet radius" : "Blocker radius", 24, 106, scene.Disk.Radius, value =>
+        {
+            scene.Disk.Radius = value;
+            var p = scene.Disk.Center;
+            scene.Disk.Center = new(Math.Clamp(p.X, value, PlaygroundScene.Width-value),
+                Math.Clamp(p.Y, value, PlaygroundScene.Height-value));
+            scene.AimSun();
+        });
+        view.Invalidate();
+    }
+
+    private void Control(string title, double min, double max, double initial, Action<float> change)
+    {
+        string Format(double value) => value.ToString(max > 10 ? "0" : "0.00");
+        var number = Caption(Format(initial), 14, Mint, true);
+        var row = new Grid { ColumnDefinitions = Columns(GridLength.Star, GridLength.Auto) };
+        row.Add(Caption(title, 15, Text));
+        row.Add(number, 1);
+        var slider = new Slider { Maximum = max, Minimum = min, Value = initial,
+            MinimumTrackColor = Mint, MaximumTrackColor = Track, ThumbColor = Text };
+        SemanticProperties.SetDescription(slider, title);
+        slider.ValueChanged += (_, e) =>
+        {
+            change((float)e.NewValue);
+            number.Text = Format(e.NewValue);
+            view.Invalidate();
+        };
+        options.Add(new VerticalStackLayout { Children = { row, slider } });
+    }
+
+    private void Toggle(string title, bool initial, Action<bool> change)
+    {
+        var toggle = new Switch { IsToggled = initial, OnColor = Mint };
+        SemanticProperties.SetDescription(toggle, title);
+        toggle.Toggled += (_, e) => { change(e.Value); view.Invalidate(); };
+        var row = new Grid { ColumnDefinitions = Columns(GridLength.Star, GridLength.Auto) };
+        row.Add(Caption(title, 15, Text));
+        row.Add(toggle, 1);
+        options.Add(row);
+    }
+
+    private static Grid Segments(string[] names, int selected, Action<int> choose)
+    {
+        var row = new Grid { ColumnSpacing = 5 };
+        var buttons = new List<Button>();
+        for (int i = 0; i < names.Length; i++)
+        {
+            row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            var button = ActionButton(names[i], i == selected);
+            int index = i;
+            button.Clicked += (_, _) =>
+            {
+                if (index == selected) return;
+                StyleButton(buttons[selected], false);
+                StyleButton(button, true);
+                selected = index;
+                choose(index);
+            };
+            buttons.Add(button);
+            row.Add(button, i);
+        }
+        return row;
+    }
+
+    private static Button ActionButton(string title, bool selected = false)
+    {
+        var button = new Button { Text = title, FontSize = 14, FontAttributes = FontAttributes.Bold,
+            Padding = new Thickness(12, 7), CornerRadius = 9, MinimumHeightRequest = 40 };
+        StyleButton(button, selected);
+        return button;
+    }
+
+    private static void StyleButton(Button button, bool selected)
+    {
+        button.BackgroundColor = selected ? Mint : Track;
+        button.TextColor = selected ? Ink : Text;
+    }
+
+    private static Label Caption(string title, double size, Color color, bool bold = false) =>
+        new() { Text = title, FontSize = size, TextColor = color, VerticalOptions = LayoutOptions.Center,
+            FontAttributes = bold ? FontAttributes.Bold : FontAttributes.None };
+
+    private static RowDefinitionCollection Rows(params GridLength[] sizes) =>
+        new(sizes.Select(s => new RowDefinition(s)).ToArray());
+
+    private static ColumnDefinitionCollection Columns(params GridLength[] sizes) =>
+        new(sizes.Select(s => new ColumnDefinition(s)).ToArray());
+}

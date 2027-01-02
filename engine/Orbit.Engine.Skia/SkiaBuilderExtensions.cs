@@ -15,8 +15,11 @@ public static class SkiaBuilderExtensions
     /// <summary>Request GPU world rendering and lighting with CPU fallback.</summary>
     public static MauiAppBuilder UseOrbitSkia(this MauiAppBuilder builder, bool useGpu)
     {
-        builder.Services.TryAddSingleton<Func<LightingSurfaceInfo, IWorldRenderer>>(
-            info => useGpu ? new GpuRenderer(info) : new SkiaWorldRenderer(info));
+        builder.Services.TryAddSingleton(CreateSkiaRenderer(useGpu));
         return builder;
     }
+
+    /// <summary>Creates a factory for switching an individual view to Skia at runtime.</summary>
+    public static Func<LightingSurfaceInfo, IWorldRenderer> CreateSkiaRenderer(bool useGpu = false) =>
+        info => useGpu ? new GpuRenderer(info) : new SkiaWorldRenderer(info);
 }
