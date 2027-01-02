@@ -1,11 +1,15 @@
-﻿namespace Orbit;
+namespace Orbit;
 
 public partial class App : Application
 {
-    public App(MainPage mainPage)
+    private readonly IServiceProvider services;
+
+    public App(IServiceProvider services)
     {
         InitializeComponent();
-
-        MainPage = mainPage;
+        this.services = services;
     }
+
+    protected override Window CreateWindow(IActivationState activationState)
+        => new Window(services.GetRequiredService<MainPage>());
 }

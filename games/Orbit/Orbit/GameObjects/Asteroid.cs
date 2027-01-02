@@ -6,7 +6,6 @@ public class Asteroid : GameObject
 {
     private readonly IGameSceneManager gameSceneManager;
     private readonly IServiceProvider serviceProvider;
-    private readonly IVibration vibration;
     private readonly StatisticsManager statisticsManager;
     private readonly SettingsManager settingsManager;
     Microsoft.Maui.Graphics.IImage image;
@@ -17,7 +16,6 @@ public class Asteroid : GameObject
     public Asteroid(
         IGameSceneManager gameSceneManager,
         IServiceProvider serviceProvider,
-        IVibration vibration,
         StatisticsManager statisticsManager,
         SettingsManager settingsManager)
     {
@@ -25,7 +23,6 @@ public class Asteroid : GameObject
 
         this.gameSceneManager = gameSceneManager;
         this.serviceProvider = serviceProvider;
-        this.vibration = vibration;
         this.statisticsManager = statisticsManager;
         this.settingsManager = settingsManager;
     }
@@ -37,8 +34,6 @@ public class Asteroid : GameObject
         y = movement.OriginY;
     }
 
-    public override bool IsCollisionDetectionEnabled => true;
-
     public override void Update(double millisecondsSinceLastUpdate)
     {
         base.Update(millisecondsSinceLastUpdate);
@@ -47,10 +42,57 @@ public class Asteroid : GameObject
         y += movement.SpeedY;
     }
 
-    public override void Render(ICanvas canvas, RectF dimensions)
+    internal void ResolveCollision(IReadOnlyList<IGameObject> objects, HashSet<IGameObject> removed)
     {
-        base.Render(canvas, dimensions);
+        var scene = CurrentScene;
+        foreach (var other in objects)
+        {
+            if (other == this || removed.Contains(other) || other is not (Ship or Planet or Pulse or Asteroid)
+                || !Intersects(Bounds, other.Bounds))
+            {
+                continue;
+            }
 
+            removed.Add(this);
+            if (other is Pulse or Asteroid) removed.Add(other);
+            scene.Remove(this);
+            switch (other)
+            {
+                case Planet planet:
+                    statisticsManager.RegisterScore(-25);
+                    planet.OnHit(25);
+                    break;
+                case Pulse pulse:
+                    scene.Remove(pulse);
+                    statisticsManager.RegisterScore(25);
+                    break;
+                case Ship:
+                    gameSceneManager.GameOver();
+                    break;
+                case Asteroid asteroid:
+                    scene.Remove(asteroid);
+                    break;
+            }
+            return;
+        }
+
+    }
+
+    private static bool Intersects(RectF a, RectF b)
+    {
+        if (a.Width <= 0 || b.Width <= 0)
+        {
+            return false;
+        }
+
+        var dx = a.Center.X - b.Center.X;
+        var dy = a.Center.Y - b.Center.Y;
+        var radius = (a.Width + b.Width) / 2;
+        return dx * dx + dy * dy <= radius * radius;
+    }
+
+    internal void Layout(RectF dimensions)
+    {
         var size = Math.Min(dimensions.Width, dimensions.Height) / 16;
 
         Bounds = new RectF(
@@ -58,7 +100,13 @@ public class Asteroid : GameObject
             (y * dimensions.Height) - size,
             size * 2,
             size * 2);
+    }
 
+    public override void Render(ICanvas canvas, RectF dimensions)
+    {
+        base.Render(canvas, dimensions);
+
+        Layout(dimensions);
         canvas.DrawImage(image, Bounds.X, Bounds.Y, Bounds.Width, Bounds.Height);
 
         if (settingsManager.ShowDebug)
@@ -75,53 +123,6 @@ public class Asteroid : GameObject
                 movement.DestinationX * dimensions.Width,
                 movement.DestinationY * dimensions.Height);
         }
-
-        var collision = gameSceneManager.FindCollision(this);
-
-        if (collision is Planet planet)
-        {
-            planet.OnHit(25);
-            CurrentScene.Remove(this);
-
-            this.vibration.Vibrate();
-
-            statisticsManager.RegisterScore(-25);
-        }
-
-        if (collision is Pulse pulse)
-        {
-            canvas.StrokeColor = Colors.Purple;
-            canvas.StrokeSize = 4;
-            canvas.DrawRectangle(this.Bounds);
-
-            CurrentScene.Remove(this);
-
-            canvas.StrokeColor = Colors.Yellow;
-            canvas.StrokeSize = 4;
-            canvas.DrawRectangle(pulse.Bounds);
-
-            CurrentScene.Remove(pulse);
-
-            statisticsManager.RegisterScore(25);
-        }
-
-        if (collision is Ship ship)
-        {
-            CurrentScene.Remove(this);
-
-            // TODO: Damage the ship;
-            gameSceneManager.GameOver();
-        }
-
-        // TODO: Allow collision with other asteroids.
-        if (collision is Asteroid otherAsteroid)
-        {
-            // TODO: Split in to smaller asteroids?
-            CurrentScene.Remove(otherAsteroid);
-            CurrentScene.Remove(this);
-        }
-
-        // TODO: remove when off screen.
     }
 
     public override void OnRemoved()

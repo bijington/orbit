@@ -32,10 +32,8 @@ public class Pulse : GameObject
         originalAngle = angle;
     }
 
-    public override void Render(ICanvas canvas, RectF dimensions)
+    internal void Layout(RectF dimensions)
     {
-        base.Render(canvas, dimensions);
-
         var orbitRadius = Math.Min(dimensions.Width, dimensions.Height) / 4;
 
         var theta = originalAngle * MathF.PI / 180;
@@ -53,7 +51,13 @@ public class Pulse : GameObject
             dimensions.Center.Y + opposite + shipOpposite - halfHeight,
             10,
             10);
+    }
 
+    public override void Render(ICanvas canvas, RectF dimensions)
+    {
+        base.Render(canvas, dimensions);
+
+        Layout(dimensions);
         canvas.SetFillPaint(pulsePaint, Bounds);
 
         canvas.FillEllipse(Bounds);
@@ -74,7 +78,6 @@ public class Pulse : GameObject
         }
     }
 
-    public override bool IsCollisionDetectionEnabled => true;
 
     public override void Update(double millisecondsSinceLastUpdate)
     {
