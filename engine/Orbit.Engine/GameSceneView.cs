@@ -13,9 +13,14 @@ public class GameSceneView : GraphicsView
     public GameSceneView()
     {
         BackgroundColor = Colors.Transparent;
+        Unloaded += (_, _) => renderer?.Dispose();
     }
 
     private IGameScene scene;
+    private SceneRenderer renderer;
+
+    /// <summary>Result of the latest lighting pass on this view.</summary>
+    public LightingStatus LightingStatus => renderer?.Status ?? LightingStatus.Inactive;
 
     /// <summary>
     /// Gets the currently loaded <see cref="IGameScene"/> implementation.
@@ -25,8 +30,25 @@ public class GameSceneView : GraphicsView
         get => scene;
         internal set
         {
+            if (scene is GameScene previous)
+            {
+                previous.LightingPathChanged -= UpdateDrawable;
+            }
+
             scene = value;
-            Drawable = value;
+            if (scene is GameScene current)
+            {
+                current.LightingPathChanged += UpdateDrawable;
+            }
+
+            UpdateDrawable();
         }
+    }
+
+    private void UpdateDrawable()
+    {
+        renderer?.Dispose();
+        renderer = scene is GameScene { Lighting: not null } ? new SceneRenderer(this, scene) : null;
+        Drawable = renderer is null ? scene : renderer;
     }
 }

@@ -70,6 +70,11 @@ public class GameSceneManager : IGameSceneManager
     /// <inheritdoc />
     public void LoadScene(Type sceneType, GameSceneView gameSceneView)
     {
+        if (this.gameSceneView != null && this.gameSceneView != gameSceneView)
+        {
+            this.gameSceneView.Scene = null;
+        }
+
         this.serviceScope?.Dispose();
 
         this.serviceScope = this.serviceScopeFactory.CreateScope();

@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Reflection;
+using Microsoft.Maui.Graphics.Platform;
 
 namespace Orbit.Engine;
 
@@ -71,9 +72,14 @@ public abstract class GameObjectContainer : IGameObjectContainer, IRender, IUpda
         using var stream = assembly.GetManifestResourceStream(imageName);
 
 #if WINDOWS
-        return new Microsoft.Maui.Graphics.Win2D.W2DImageLoadingService().FromStream(stream);
+        // Scenes may load assets before the first Win2D drawing session exists.
+        var device = Microsoft.Graphics.Canvas.CanvasDevice.GetSharedDevice();
+        using var randomAccess = stream.AsRandomAccessStream();
+        var bitmap = Microsoft.Graphics.Canvas.CanvasBitmap.LoadAsync(device, randomAccess)
+            .AsTask().GetAwaiter().GetResult();
+        return new PlatformImage(device, bitmap);
 #else
-        return Microsoft.Maui.Graphics.Platform.PlatformImage.FromStream(stream);
+        return PlatformImage.FromStream(stream);
 #endif
     }
 

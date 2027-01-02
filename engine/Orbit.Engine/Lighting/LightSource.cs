@@ -48,7 +48,7 @@ public class LightSource
 
     private static bool Valid(float channel) => channel is >= 0 and <= 1;
 
-    private static float Decode(float channel) => channel <= 0.04045f
+    internal static float Decode(float channel) => channel <= 0.04045f
         ? channel / 12.92f
         : MathF.Pow((channel + 0.055f) / 1.055f, 2.4f);
 }

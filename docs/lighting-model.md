@@ -1,6 +1,6 @@
 # O1 — Scene lighting model
 
-This milestone provides data and reference math. Assigning lighting has no visual effect yet. The existing draw path is unchanged. O2 will handle backend support, transforms, composition and fallback.
+The [O2 renderer](lighting-renderer.md) applies this model in GameSceneView on Mac Catalyst, iOS, Android and Windows. See the renderer notes for platform validation status. Direct calls to Render draw the unlit world.
 
 ## Using the model
 
@@ -50,6 +50,6 @@ SceneLighting.Sample returns two linear RGB vectors in red, green, blue order. S
 - Emission sums enabled regions containing the point, independently of illumination. It does not spread to nearby pixels.
 - Both sums retain values above one up to the finite float limit. Disabled lighting returns white illumination and zero emission.
 
-The intended composite is clamp(world × illumination + emission, 0, 1) in straight linear RGB. Preserve world alpha. For premultiplied storage, unpremultiply before decoding the world color and premultiply after encoding for the destination. Fully transparent pixels remain transparent. Draw host UI after composition.
+The composite is clamp(world × illumination + emission, 0, 1) in straight linear RGB. Preserve world alpha. For premultiplied storage, unpremultiply before decoding the world color and premultiply after encoding for the destination. Fully transparent pixels remain transparent. Draw host UI after composition.
 
 Run `dotnet test engine/Orbit.Engine.Tests` for reference math and compatibility tests. These tests do not establish pixel output or renderer performance.

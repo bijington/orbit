@@ -1,0 +1,58 @@
+#if WINDOWS
+using Microsoft.Graphics.Canvas;
+using Microsoft.Maui.Graphics.Platform;
+using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Graphics.DirectX;
+using Windows.Storage.Streams;
+using Rect = Windows.Foundation.Rect;
+
+namespace Orbit.Engine;
+
+internal sealed class PlatformLightingSurface : IDisposable
+{
+    private readonly CanvasRenderTarget bitmap;
+    private readonly LightingCompositor compositor;
+    private readonly byte[] pixels;
+    private readonly IBuffer buffer;
+
+    public PlatformLightingSurface(PlatformCanvas canvas, int width, int height)
+    {
+        Width = width;
+        Height = height;
+        compositor = new LightingCompositor(width, bgra: true);
+        pixels = new byte[width * height * 4];
+        buffer = pixels.AsBuffer();
+        bitmap = new CanvasRenderTarget(canvas.Session.Device, width, height, 96,
+            DirectXPixelFormat.B8G8R8A8UIntNormalized, CanvasAlphaMode.Premultiplied);
+    }
+
+    public int Width { get; }
+    public int Height { get; }
+
+    public static bool Supports(PlatformCanvas canvas, LightingViewport size) =>
+        canvas.Session is { } session &&
+        Math.Max(size.Width, size.Height) <= session.Device.MaximumBitmapSizeInPixels;
+
+    public bool Matches(PlatformCanvas canvas, LightingViewport size) =>
+        Width == size.Width && Height == size.Height && bitmap.Device == canvas.Session.Device;
+
+    public void Draw(GameScene scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
+    {
+        var target = canvas.Session;
+        using (var session = bitmap.CreateDrawingSession())
+        {
+            session.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0));
+            using var world = new PlatformCanvas { Session = session, CanvasSize = bitmap.Size };
+            scene.Render(world, new RectF(0, 0, Width, Height));
+        }
+
+        bitmap.GetPixelBytes(buffer);
+        compositor.Apply(pixels, lighting);
+        bitmap.SetPixelBytes(buffer);
+        target.DrawImage(bitmap, new Rect(destination.X, destination.Y, destination.Width, destination.Height),
+            new Rect(0, 0, Width, Height), 1, CanvasImageInterpolation.NearestNeighbor);
+    }
+
+    public void Dispose() => bitmap.Dispose();
+}
+#endif

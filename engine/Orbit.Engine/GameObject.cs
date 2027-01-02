@@ -1,9 +1,4 @@
 ﻿using Microsoft.Maui.Graphics;
-#if WINDOWS
-using Microsoft.Maui.Graphics.Win2D;
-#else
-using Microsoft.Maui.Graphics.Platform;
-#endif
 
 namespace Orbit.Engine;
 
