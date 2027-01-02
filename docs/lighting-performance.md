@@ -24,7 +24,7 @@ These ranges are means over 120 draw intervals, excluding the first window after
 | 654 × 471 | 17.00–17.08 ms | 16.89–17.50 ms |
 | 1046 × 753 | 17.45–17.64 ms | 17.29–17.45 ms |
 
-The game requests updates about every 16 ms. Draw intervals include scheduling and other work and do not measure display presentation. The larger world shades about 2.56 times as many pixels. At that size Metal saved about 3.17 ms per lighting pass over the optimized CPU. A display-synchronized frame pacing experiment would help evaluate smoother motion.
+At O8 the game requested updates about every 16 ms. See [O9 display pacing](frame-pacing.md) for the new scheduler and measurements. Draw intervals include scheduling and other work and do not measure display presentation. The larger world shades about 2.56 times as many pixels. At that size Metal saved about 3.17 ms per lighting pass over the optimized CPU.
 
 ## Running the comparison
 

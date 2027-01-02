@@ -22,7 +22,7 @@ public class AsteroidRemains : GameObject
     {
         base.Update(millisecondsSinceLastUpdate);
 
-        this.opacity -= opacityDecrements;
+        this.opacity -= opacityDecrements * Movement.FrameScale(millisecondsSinceLastUpdate);
 
         if (this.opacity <= 0)
         {

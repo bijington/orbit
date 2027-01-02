@@ -38,8 +38,9 @@ public class Asteroid : GameObject
     {
         base.Update(millisecondsSinceLastUpdate);
 
-        x += movement.SpeedX;
-        y += movement.SpeedY;
+        var scale = Movement.FrameScale(millisecondsSinceLastUpdate);
+        x += movement.SpeedX * scale;
+        y += movement.SpeedY * scale;
     }
 
     internal void ResolveCollision(IReadOnlyList<IGameObject> objects, HashSet<IGameObject> removed)

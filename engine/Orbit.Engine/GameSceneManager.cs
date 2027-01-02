@@ -3,7 +3,7 @@
 /// <summary>
 /// Implementation of the <see cref="IGameSceneManager"/> interface, enabling support for the management of the life of a <see cref="GameScene"/>.
 /// </summary>
-public class GameSceneManager : IGameSceneManager
+public class GameSceneManager : IGameSceneManager, IDisposable
 {
     /// <summary>
     /// Creates a new instance of <see cref="GameSceneManager"/>.
@@ -14,18 +14,26 @@ public class GameSceneManager : IGameSceneManager
         IDispatcher dispatcher,
         IServiceScopeFactory serviceScopeFactory)
     {
-        this.dispatcher = dispatcher;
+        createClock = (rate, tick) => new DisplayClock(dispatcher, rate, tick);
         this.serviceScopeFactory = serviceScopeFactory;
     }
 
-    private readonly IDispatcher dispatcher;
+    internal GameSceneManager(Func<double, Action<double>, IDisposable> clockFactory,
+        IServiceScopeFactory serviceScopeFactory)
+    {
+        createClock = clockFactory;
+        this.serviceScopeFactory = serviceScopeFactory;
+    }
+
+    private readonly Func<double, Action<double>, IDisposable> createClock;
+    private IDisposable clock;
+    private int generation;
+    private bool suspended;
     private readonly IServiceScopeFactory serviceScopeFactory;
     private IServiceScope serviceScope;
-    private double callbackMilliseconds = 16;
-    private double frameRate = 62.5;
+    private double frameRate = 60;
     private GameState gameState;
     private GameSceneView gameSceneView;
-    private DateTime lastUpdate;
 
     /// <summary>
     /// Gets the currently loaded <see cref="GameScene"/>.
@@ -33,15 +41,22 @@ public class GameSceneManager : IGameSceneManager
     public IGameScene CurrentScene { get; private set; }
 
     /// <summary>
-    /// Gets the current frame rate in frames per second.
+    /// Target updates per second, default 60. Zero follows every display callback.
     /// </summary>
     public double FrameRate
     {
         get => frameRate;
         set
         {
-            frameRate = value;
-            callbackMilliseconds = value != 0 ? 1000d / value : 0;// TODO: Is this dangerous???
+            if (!double.IsFinite(value) || value < 0 || (value != 0 && !double.IsFinite(1000 / value)))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+            if (frameRate != value)
+            {
+                frameRate = value;
+                ResetClock();
+            }
         }
     }
 
@@ -51,8 +66,12 @@ public class GameSceneManager : IGameSceneManager
         get => gameState;
         set
         {
+            if (gameState == value && value == GameState.Started)
+            {
+                return;
+            }
             gameState = value;
-            UpdateScene();
+            ResetClock();
             StateChanged?.Invoke(this, new GameStateChangedEventArgs(value));
         }
     }
@@ -70,6 +89,8 @@ public class GameSceneManager : IGameSceneManager
     /// <inheritdoc />
     public void LoadScene(Type sceneType, GameSceneView gameSceneView)
     {
+        StopClock();
+        DetachView();
         if (this.gameSceneView != null && this.gameSceneView != gameSceneView)
         {
             this.gameSceneView.Scene = null;
@@ -83,7 +104,10 @@ public class GameSceneManager : IGameSceneManager
 
         CurrentScene = gameScene;
 
+        if (this.gameSceneView != gameSceneView) suspended = false;
         this.gameSceneView = gameSceneView;
+        gameSceneView.Loaded += OnLoaded;
+        gameSceneView.Unloaded += OnUnloaded;
         gameSceneView.Scene = gameScene;
 
         State = GameState.Loaded;
@@ -110,7 +134,6 @@ public class GameSceneManager : IGameSceneManager
     /// <inheritdoc />
     public void Start()
     {
-        lastUpdate = DateTime.UtcNow;
         State = GameState.Started;
     }
 
@@ -120,32 +143,66 @@ public class GameSceneManager : IGameSceneManager
         State = GameState.Loaded;
     }
 
-    private void UpdateScene()
+    internal void OnLoaded(object sender, EventArgs e)
     {
-        if (gameState != GameState.Started)
+        if (suspended)
+        {
+            suspended = false;
+            ResetClock();
+        }
+    }
+
+    internal void OnUnloaded(object sender, EventArgs e)
+    {
+        suspended = true;
+        StopClock();
+    }
+
+    private void DetachView()
+    {
+        if (gameSceneView != null)
+        {
+            gameSceneView.Loaded -= OnLoaded;
+            gameSceneView.Unloaded -= OnUnloaded;
+        }
+    }
+
+    private void StopClock()
+    {
+        generation++;
+        clock?.Dispose();
+        clock = null;
+    }
+
+    private void ResetClock()
+    {
+        StopClock();
+        if (gameState != GameState.Started || suspended || CurrentScene == null)
         {
             return;
         }
 
-        var currentUpdate = DateTime.UtcNow;
-        var timeSinceLastUpdate = currentUpdate - lastUpdate;
-
-        lastUpdate = currentUpdate;
-
-        CurrentScene.Update(timeSinceLastUpdate.TotalMilliseconds);
-
-        gameSceneView.Invalidate();
-
-        var postUpdate = DateTime.UtcNow;
-        var updateDuration = callbackMilliseconds - (postUpdate - currentUpdate).TotalMilliseconds;
-
-        var delayUntilNextUpdate = Math.Clamp(updateDuration, 0, callbackMilliseconds);
-
-        dispatcher.DispatchDelayed(
-            TimeSpan.FromMilliseconds(delayUntilNextUpdate),
-            () =>
+        var pacer = new FramePacer(frameRate);
+        int active = generation;
+        clock = createClock(frameRate, timestamp =>
+        {
+            if (active == generation && pacer.TryAdvance(timestamp, out double elapsed))
             {
-                UpdateScene();
-            });
+                CurrentScene.Update(elapsed);
+                if (active == generation)
+                {
+                    gameSceneView.Invalidate();
+                }
+            }
+        });
+    }
+
+    /// <summary>Releases the display subscription and the current scene scope.</summary>
+    public void Dispose()
+    {
+        StopClock();
+        DetachView();
+        serviceScope?.Dispose();
+        serviceScope = null;
     }
 }

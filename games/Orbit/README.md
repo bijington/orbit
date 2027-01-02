@@ -24,7 +24,7 @@ Pause and toggle **Lighting** to compare the same positions with the lighting pa
 
 ### Measuring draw intervals
 
-See the [O8 CPU and Metal comparison](../../docs/lighting-performance.md) for current timings, high-detail mode and benchmark commands. The table below records the earlier O7 baseline.
+See [O9 display pacing](../../docs/frame-pacing.md) for current timings and the [O8 CPU and Metal comparison](../../docs/lighting-performance.md) for high-detail mode and benchmark commands. The table below records the earlier O7 baseline.
 
 After building Release, run the executable directly to enable diagnostic output on Apple silicon.
 

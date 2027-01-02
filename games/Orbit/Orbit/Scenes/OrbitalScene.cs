@@ -11,10 +11,16 @@ public abstract class OrbitalScene : GameScene, IDisposable
     private readonly Sun sun;
     private readonly Planet planet;
     private readonly Stopwatch frames = Environment.GetEnvironmentVariable("ORBIT_FRAME_TIMING") == "1" ? new() : null;
+    private readonly double[] intervals;
     private int frameCount;
+    private double longestUpdate;
 
     protected OrbitalScene(Sun sun, Planet planet, VersionOverlay version)
     {
+        if (frames != null)
+        {
+            intervals = new double[120];
+        }
         stars = LoadImage("space.png");
         this.sun = sun;
         this.planet = planet;
@@ -33,9 +39,14 @@ public abstract class OrbitalScene : GameScene, IDisposable
 
     public override void Update(double millisecondsSinceLastUpdate)
     {
+        long start = frames == null ? 0 : Stopwatch.GetTimestamp();
         base.Update(millisecondsSinceLastUpdate);
         Hud.Update(millisecondsSinceLastUpdate);
         HudChanged?.Invoke();
+        if (frames != null)
+        {
+            longestUpdate = Math.Max(longestUpdate, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        }
     }
 
     public override void Render(ICanvas canvas, RectF dimensions)
@@ -57,17 +68,26 @@ public abstract class OrbitalScene : GameScene, IDisposable
         {
             frames.Start();
         }
-        else if (++frameCount == 120)
+        else
         {
-            Console.WriteLine($"Orbit {dimensions.Width}x{dimensions.Height} lighting={Lighting.Enabled} mean draw interval {frames.Elapsed.TotalMilliseconds / frameCount:F2} ms");
+            intervals[frameCount++] = frames.Elapsed.TotalMilliseconds;
             frames.Restart();
-            frameCount = 0;
+            if (frameCount == intervals.Length)
+            {
+                Array.Sort(intervals);
+                Console.WriteLine($"Orbit {dimensions.Width}x{dimensions.Height} lighting={Lighting.Enabled} " +
+                    $"mean draw interval {intervals.Average():F2} ms p95={intervals[113]:F2} ms max={intervals[^1]:F2} ms " +
+                    $"maxUpdate={longestUpdate:F2} ms");
+                longestUpdate = 0;
+                frameCount = 0;
+            }
         }
     }
 
     internal void ResetTiming()
     {
         frames?.Reset();
+        longestUpdate = 0;
         frameCount = 0;
     }
 

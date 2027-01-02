@@ -59,7 +59,7 @@ public class Planet : GameObject
     {
         base.Update(millisecondsSinceLastUpdate);
 
-        angle += rotationIncrement;
+        angle += rotationIncrement * Movement.FrameScale(millisecondsSinceLastUpdate);
     }
 
     public void OnHit(int damage)

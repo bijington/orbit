@@ -33,7 +33,7 @@ public class Thruster : GameObject
 
     public override void Update(double millisecondsSinceLastUpdate)
     {
-        if (this.battery.ConsumeBatteryAmount(Thruster.GetBatteryDrain(userInputManager.TouchMode)))
+        if (this.battery.ConsumeBatteryAmount(Thruster.GetBatteryDrain(userInputManager.TouchMode) * Movement.FrameScale(millisecondsSinceLastUpdate)))
         {
             Thrust = Thruster.GetThrust(userInputManager.TouchMode);
         }
