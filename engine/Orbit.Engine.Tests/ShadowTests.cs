@@ -1,0 +1,119 @@
+using System;
+using System.Numerics;
+using Microsoft.Maui.Graphics;
+using NUnit.Framework;
+
+namespace Orbit.Engine.Tests;
+
+public class ShadowTests
+{
+    private static SceneLighting DarkScene() => new() { Ambient = { Intensity = 0 } };
+
+    [Test]
+    public void DirectionAndDiskRejectInvalidGeometry()
+    {
+        var sun = new DirectionalLight(new Vector2(float.MaxValue, 0));
+        Assert.That(sun.Direction, Is.EqualTo(Vector2.UnitX));
+        sun.Direction = new Vector2(0, float.Epsilon);
+        Assert.That(sun.Direction, Is.EqualTo(Vector2.UnitY));
+        Assert.Throws<ArgumentOutOfRangeException>(() => sun.Direction = Vector2.Zero);
+        Assert.Throws<ArgumentOutOfRangeException>(() => sun.Direction = new Vector2(float.NaN, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CircleOccluder(default, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CircleOccluder(default, float.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CircleOccluder(new PointF(0, float.NaN), 1));
+    }
+
+    [Test]
+    public void OnlyDownstreamSamplesLoseTheBlockedLight()
+    {
+        var scene = DarkScene();
+        var sun = new DirectionalLight(Vector2.UnitX) { Color = Colors.Red };
+        scene.DirectionalLights.Add(sun);
+        scene.DirectionalLights.Add(new DirectionalLight(-Vector2.UnitX) { Color = Colors.Blue });
+        var disk = new CircleOccluder(default, 2);
+        scene.Occluders.Add(disk);
+        Assert.That(scene.Sample(new PointF(3, 0)).Illumination, Is.EqualTo(Vector3.UnitZ));
+        Assert.That(scene.Sample(new PointF(-3, 0)).Illumination, Is.EqualTo(Vector3.UnitX));
+        Assert.That(scene.Sample(new PointF(3, 2)).Illumination, Is.EqualTo(Vector3.UnitX + Vector3.UnitZ));
+        sun.CastsShadows = false;
+        Assert.That(scene.Sample(new PointF(3, 0)).Illumination, Is.EqualTo(Vector3.UnitX + Vector3.UnitZ));
+        sun.Enabled = false;
+        disk.Enabled = false;
+        Assert.That(scene.Sample(new PointF(-3, 0)).Illumination, Is.EqualTo(Vector3.UnitZ));
+    }
+
+    [Test]
+    public void SphereHasADaySideAndReversesWithSun()
+    {
+        var scene = DarkScene();
+        var sun = new DirectionalLight(Vector2.UnitX);
+        scene.DirectionalLights.Add(sun);
+        scene.Occluders.Add(new CircleOccluder(default, 2) { ShadeAsSphere = true });
+        Assert.That(scene.Sample(new PointF(-1, 0)).Illumination, Is.EqualTo(new Vector3(0.5f)));
+        Assert.That(scene.Sample(new PointF(1, 0)).Illumination, Is.EqualTo(Vector3.Zero));
+        sun.Direction = -Vector2.UnitX;
+        Assert.That(scene.Sample(new PointF(1, 0)).Illumination, Is.EqualTo(new Vector3(0.5f)));
+    }
+
+    [Test]
+    public void PointShadowRequiresABlockerBetweenEndpoints()
+    {
+        var scene = DarkScene();
+        var lamp = new PointLight(default, 8) { Falloff = LightFalloff.Linear };
+        scene.PointLights.Add(lamp);
+        var disk = new CircleOccluder(new PointF(2, 0), 1);
+        scene.Occluders.Add(disk);
+        var sample = new PointF(4, 0);
+        Assert.That(scene.Sample(sample).Illumination, Is.EqualTo(Vector3.Zero));
+        lamp.CastsShadows = false;
+        Assert.That(scene.Sample(sample).Illumination, Is.EqualTo(new Vector3(0.5f)));
+        lamp.CastsShadows = true;
+        foreach (int x in new[] { -2, 0, 4, 6 })
+        {
+            disk.Center = new PointF(x, 0);
+            Assert.That(scene.Sample(sample).Illumination, Is.EqualTo(new Vector3(0.5f)));
+        }
+    }
+
+    [Test]
+    public void MovingSunReversesRenderedSphereWithoutLeavingAStaleShadow()
+    {
+        var scene = DarkScene();
+        var sun = new DirectionalLight(new Vector2(0, 3));
+        scene.DirectionalLights.Add(sun);
+        scene.Occluders.Add(new CircleOccluder(new PointF(0.5f, 3.5f), 2) { ShadeAsSphere = true });
+        var compositor = new LightingCompositor(1);
+        var pixels = new byte[7 * 4];
+        foreach (var direction in new[] { 1, -1 })
+        {
+            sun.Direction = new Vector2(0, direction);
+            Array.Fill(pixels, (byte)255);
+            compositor.Apply(pixels, scene);
+            byte[] expected = [255, 255, 188, 0, 0, 0, 0];
+            for (int y = 0; y < 7; y++)
+            {
+                Assert.That(pixels[y * 4], Is.EqualTo(expected[direction == 1 ? y : 6 - y]));
+                Assert.That(pixels[y * 4 + 3], Is.EqualTo(255));
+            }
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void RenderedShadowsKeepAmbientEmissionAndAlpha(bool bgra)
+    {
+        var scene = new SceneLighting { Ambient = { Intensity = 0.5f } };
+        scene.DirectionalLights.Add(new DirectionalLight(Vector2.UnitX));
+        scene.PointLights.Add(new PointLight(new PointF(0.5f, 0.5f), 10));
+        scene.EmissiveRegions.Add(new EmissiveRegion(new RectF(2, 0, 1, 1)) { Color = Colors.Red });
+        var compositor = new LightingCompositor(3, bgra);
+        byte[] pixels = [255, 255, 255, 255, 255, 255, 255, 255, 128, 128, 128, 128];
+        var original = (byte[])pixels.Clone();
+        compositor.Apply(pixels, scene);
+        Assert.That(pixels, Is.EqualTo(original));
+        scene.Occluders.Add(new CircleOccluder(new PointF(1.5f, 0.5f), 0.4f));
+        compositor.Apply(pixels, scene);
+        Assert.That(pixels[..8], Is.EqualTo(original[..8]));
+        Assert.That(pixels[8..], Is.EqualTo(bgra ? new byte[] { 94, 94, 128, 128 } : new byte[] { 128, 94, 94, 128 }));
+    }
+}
