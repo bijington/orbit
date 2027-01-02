@@ -2,7 +2,7 @@
 
 The [O2 renderer](lighting-renderer.md) applies this model in GameSceneView on Mac Catalyst, iOS, Android and Windows. See the renderer notes for platform validation status. Direct calls to Render draw the unlit world.
 
-The [lighting backend guide](lighting-backends.md) covers Metal, OpenGL ES, Windows ANGLE deployment and custom adapters such as a future SkiaSharp integration. CPU lighting remains the default on every platform.
+The [lighting backend guide](lighting-backends.md) covers Metal, OpenGL ES, Windows ANGLE deployment and the optional [SkiaSharp prototype](skia-prototype.md). CPU lighting remains the default on every platform.
 
 ## Using the model
 

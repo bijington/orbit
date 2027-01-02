@@ -16,12 +16,12 @@ Each GPU pass uses the same [light records and capacity limits](lighting-perform
 
 The ES implementation owns an unshared context and offscreen pbuffer. It restores the previous EGL binding after each pass and leaves the host's display initialized. Both GPU paths return pixels to the platform surface synchronously. Texture transfers, readback and the extra output buffer can outweigh the shader savings. Benchmark the complete frame on each target before changing defaults.
 
-## Adding SkiaSharp later
+## Optional SkiaSharp adapter
 
-Keep SkiaSharp and its native assets in a separate adapter package. Implement the public `Orbit.Engine.ILightingBackend` interface there and supply an instance per surface. The following registration assumes the future adapter exposes a constructor taking `LightingSurfaceInfo`.
+The [O12 experiment](skia-prototype.md) implements the public `Orbit.Engine.ILightingBackend` interface in a separate project. Reference `experiments/Orbit.Skia` and supply a live Skia GPU context on the drawing thread.
 
 ```csharp
-gameView.LightingBackendFactory = info => new SkiaLightingBackend(info);
+gameView.LightingBackendFactory = info => new Orbit.Skia.SkiaLightingBackend(info, context);
 ```
 
 - The factory receives logical width, height and pixel format. Create reusable resources for those dimensions. Map Rgba8888 or Bgra8888 to the matching Skia color type with premultiplied alpha, sRGB and a row stride of width times four.
@@ -30,7 +30,7 @@ gameView.LightingBackendFactory = info => new SkiaLightingBackend(info);
 - Return false if a frame cannot be rendered. Partial output is discarded. Returning null from the factory explicitly selects CPU for that surface. Assigning null to the factory property restores environment selection.
 - Dispose adapter-owned surfaces, shaders and context resources in `Dispose`. The view releases the backend on replacement, resize that changes the backing surface, scene change or unload.
 
-This extension point supports a SkiaSharp lighting pass. The world and presentation still use the platform canvas. A fully GPU-resident Skia renderer would also need a surface integration to share textures and avoid CPU readback. SkiaSharp is neither installed nor required by this change.
+This extension point supports a SkiaSharp lighting pass. The world and presentation still use the platform canvas. A fully GPU-resident Skia renderer would also need a surface integration to share textures and avoid CPU readback. SkiaSharp and its native assets remain optional dependencies of the experiment.
 
 ## Verification
 
