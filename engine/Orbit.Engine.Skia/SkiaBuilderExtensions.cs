@@ -21,7 +21,7 @@ public static class SkiaBuilderExtensions
     /// </summary>
     public static MauiAppBuilder UseOrbitSkia(this MauiAppBuilder builder) => builder.UseOrbitSkia(false);
 
-    /// <summary>Configure Skia once at startup. The first registered factory wins.</summary>
+    /// <summary>Configure Skia once at startup. The first registered factory wins. A custom view lighting factory bypasses GPU rendering.</summary>
     public static MauiAppBuilder UseOrbitSkia(this MauiAppBuilder builder, Action<OrbitSkiaOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(builder);

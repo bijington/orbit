@@ -51,12 +51,5 @@ public abstract class GameScene : GameObjectContainer, IGameScene
     }
 
     /// <inheritdoc />
-    protected override void OnGameObjectRemoved(GameObject gameObject)
-    {
-        try { base.OnGameObjectRemoved(gameObject); }
-        finally { gameObject.CurrentScene = null; }
-    }
-
-    /// <inheritdoc />
     void IDrawable.Draw(ICanvas canvas, RectF dirtyRect) => Render(canvas, dirtyRect);
 }

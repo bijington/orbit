@@ -66,8 +66,7 @@ public abstract class GameObject : GameObjectContainer, IGameObject, IDrawable
     /// <inheritdoc />
     protected override void OnGameObjectRemoved(GameObject gameObject)
     {
-        try { base.OnGameObjectRemoved(gameObject); }
-        finally { gameObject.CurrentScene = null; }
+        base.OnGameObjectRemoved(gameObject);
     }
 
     private void UpdateCurrentScene()
