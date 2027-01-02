@@ -77,7 +77,7 @@ internal static class LightingComparison
                     case "General": cpu.ApplyGeneral(output, scene); break;
                     case "Solar": cpu.Apply(output, scene); break;
                     case "Metal":
-                        if (!gpu.TryApply(output, width, scene))
+                        if (!gpu.Compute(output, output, width, scene))
                         {
                             Console.WriteLine($"Orbit {label} exceeds Metal limits, CPU fallback");
                             return;

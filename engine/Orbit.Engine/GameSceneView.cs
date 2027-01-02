@@ -16,6 +16,22 @@ public class GameSceneView : GraphicsView
         Unloaded += (_, _) => renderer?.Dispose();
     }
 
+    /// <summary>
+    /// Optional custom lighting pass. Return a new instance per surface, or null for CPU.
+    /// Setting this overrides the environment selection and releases the previous surface.
+    /// </summary>
+    public Func<LightingSurfaceInfo, ILightingBackend> LightingBackendFactory
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            renderer?.Dispose();
+            Invalidate();
+        }
+    }
+
     private IGameScene scene;
     private SceneRenderer renderer;
 

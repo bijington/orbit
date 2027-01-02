@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace Orbit.Engine.Tests;
 
-public class MetalLightingParametersTests
+public class LightingParametersTests
 {
     [Test]
     public void PacksGeometryLinearColorAndShadowFlagsInShaderOrder()
@@ -32,7 +32,7 @@ public class MetalLightingParametersTests
                 new EmissiveRegion(new RectF(11, 12, 13, 14)) { Color = Colors.Blue }
             }
         };
-        var buffer = new MetalLightingParameters();
+        var buffer = new LightingParameters();
         var count = buffer.Pack(scene, 101, 25);
         Assert.That(buffer.Values[..count], Is.EqualTo(new float[]
         {
@@ -61,13 +61,13 @@ public class MetalLightingParametersTests
     [Test]
     public void OverflowSelectsWholeFrameFallbackAndRecoversOnNextFrame()
     {
-        var buffer = new MetalLightingParameters();
+        var buffer = new LightingParameters();
         var scene = new SceneLighting();
-        for (int i = 12; i < MetalLightingParameters.Capacity; i += 4)
+        for (int i = 12; i < LightingParameters.Capacity; i += 4)
         {
             scene.Occluders.Add(new CircleOccluder(default, 1));
         }
-        Assert.That(buffer.Pack(scene, 10, 10), Is.EqualTo(MetalLightingParameters.Capacity));
+        Assert.That(buffer.Pack(scene, 10, 10), Is.EqualTo(LightingParameters.Capacity));
         scene.PointLights.Add(new PointLight(default, 25));
         Assert.That(buffer.Pack(scene, 10, 10), Is.Zero);
         scene.Occluders.Clear();

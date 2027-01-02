@@ -12,17 +12,18 @@ internal sealed class PlatformLightingSurface : IDisposable
     private readonly Canvas context;
     private readonly Android.Graphics.Paint paint = new() { FilterBitmap = false };
     private readonly Android.Graphics.RectF output = new();
-    private readonly LightingCompositor compositor;
+    private readonly LightingPipeline compositor;
     private readonly byte[] pixels;
 
-    public PlatformLightingSurface(PlatformCanvas canvas, int width, int height)
+    public PlatformLightingSurface(PlatformCanvas canvas, int width, int height,
+        Func<LightingSurfaceInfo, ILightingBackend> factory)
     {
         Width = width;
         Height = height;
-        compositor = new LightingCompositor(width);
         pixels = new byte[width * height * 4];
         bitmap = Bitmap.CreateBitmap(width, height, Bitmap.Config.Argb8888);
         context = new Canvas(bitmap);
+        compositor = new LightingPipeline(new(width, height, LightingPixelFormat.Rgba8888), factory);
     }
 
     public int Width { get; }
@@ -89,6 +90,7 @@ internal sealed class PlatformLightingSurface : IDisposable
 
     public void Dispose()
     {
+        compositor.Dispose();
         output.Dispose();
         paint.Dispose();
         context.Dispose();

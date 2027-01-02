@@ -1,6 +1,6 @@
 # Lighting performance
 
-See [O10 multi-light Metal](#o10-multi-light-metal) for current shader coverage and measurements.
+See [O11 lighting backends](lighting-backends.md) for current platform options and [O10 multi-light Metal](#o10-multi-light-metal) for the original shader measurements.
 
 ## O8 single-sun baseline
 
@@ -52,7 +52,7 @@ Measurements apply to this Mac and scene. Validate on target devices before chan
 
 ## O10 multi-light Metal
 
-Use the existing SceneLighting API. CPU remains the default. On Mac Catalyst or iOS set the process environment variable `ORBIT_LIGHTING=metal` before launching to opt into GPU lighting. Android and Windows retain the CPU compositor. Metal handles ambient RGB, multiple directional and point lights, linear and quadratic falloff, overlapping emissive rectangles, and multiple circular occluders. The CPU still draws the world on Apple platforms. The compute pass preserves premultiplied alpha.
+Use the existing SceneLighting API. CPU remains the default. On Mac Catalyst or iOS set the process environment variable `ORBIT_LIGHTING=metal` before launching to opt into GPU lighting. O11 adds opt-in OpenGL ES on Android and Windows. Metal handles ambient RGB, multiple directional and point lights, linear and quadratic falloff, overlapping emissive rectangles, and multiple circular occluders. The CPU still draws the world on Apple platforms. The compute pass preserves premultiplied alpha.
 
 Each directional light takes the lowest transmission across enabled disks, including spherical shading. Point lights check the segment between each pixel and the lamp and ignore disks containing either endpoint. Shadow switches are per light. Emission and ambient survive shadows. The geometry supports hard circular shadows only.
 
