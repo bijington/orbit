@@ -34,3 +34,7 @@ startup. The first registered world factory wins.
 
 Check the application log for `Orbit Skia GPU` and the selected backend or
 fallback reason. Measure on the target device before enabling GPU by default.
+
+### Renderer precedence
+
+A custom view lighting factory needs CPU-accessible pixels. It bypasses GPU world rendering even when GPU acceleration is requested. Clear the factory to allow GPU presentation again. The ORBIT_LIGHTING environment variable selects a diagnostic lighting backend only on the bitmap path when no custom factory is set.
