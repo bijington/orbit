@@ -7,7 +7,7 @@ internal sealed class LightingPipeline : IDisposable
     private ILightingBackend backend;
     private readonly byte[] output;
 
-    internal LightingPipeline(LightingSurfaceInfo info, Func<LightingSurfaceInfo, ILightingBackend> factory)
+    internal LightingPipeline(LightingSurfaceInfo info, Func<LightingSurfaceInfo, ILightingBackend?>? factory)
     {
         cpu = new LightingCompositor(info.Width, info.Format == LightingPixelFormat.Bgra8888);
         try

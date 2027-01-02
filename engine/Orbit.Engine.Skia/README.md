@@ -43,6 +43,7 @@ fallback reason. Measure on the target device before enabling GPU by default.
 ### Renderer precedence
 
 A custom view lighting factory needs CPU-accessible pixels. It bypasses GPU world rendering even when GPU acceleration is requested. Clear the factory to allow GPU presentation again. The ORBIT_LIGHTING environment variable selects a diagnostic lighting backend only on the bitmap path when no custom factory is set.
+
 Read `GameSceneView.RenderStatistics` on the UI thread to compare direct GPU,
 readback and fallback counts. Counters persist across scene and size changes.
 Subtract two snapshots to measure a specific time interval.
