@@ -31,12 +31,8 @@ public class Planet : GameObject
     }
 
 
-    public override void Render(ICanvas canvas, RectF dimensions)
+    internal void Layout(RectF dimensions)
     {
-        base.Render(canvas, dimensions);
-        
-        canvas.Rotate(angle, dimensions.Center.X, dimensions.Center.Y);
-
         var size = Math.Min(dimensions.Width, dimensions.Height) / 6;
 
         Bounds = new RectF(
@@ -44,7 +40,15 @@ public class Planet : GameObject
             dimensions.Center.Y - size,
             size * 2,
             size * 2);
+    }
 
+    public override void Render(ICanvas canvas, RectF dimensions)
+    {
+        base.Render(canvas, dimensions);
+        
+        canvas.Rotate(angle, dimensions.Center.X, dimensions.Center.Y);
+
+        Layout(dimensions);
         canvas.DrawImage(image, Bounds.X, Bounds.Y, Bounds.Width, Bounds.Height);
 
         if (settingsManager.ShowDebug)

@@ -35,7 +35,7 @@ public class Ship : GameObject
         thruster.Ship = this;
     }
 
-    public override void Render(ICanvas canvas, RectF dimensions)
+    internal void Layout(RectF dimensions)
     {
         var orbitRadius = Math.Min(dimensions.Width, dimensions.Height) / 4;
 
@@ -56,7 +56,13 @@ public class Ship : GameObject
             dimensions.Center.Y + opposite - halfHeight,
             imageWidth,
             imageHeight);
+    }
 
+    public override void Render(ICanvas canvas, RectF dimensions)
+    {
+        Layout(dimensions);
+        var halfWidth = Bounds.Width / 2;
+        var halfHeight = Bounds.Height / 2;
         canvas.Translate(Bounds.X + halfWidth, Bounds.Y + halfHeight);
         canvas.Rotate(angle + 90);
 

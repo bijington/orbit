@@ -38,22 +38,24 @@ public class Asteroid : GameObject
     {
         base.Update(millisecondsSinceLastUpdate);
 
-        // Bounds describe the last frame. Another asteroid may already have removed us.
-        var objects = CurrentScene.GameObjectsSnapshot;
-        if (!objects.Contains(this))
-        {
-            return;
-        }
+        x += movement.SpeedX;
+        y += movement.SpeedY;
+    }
 
+    internal void ResolveCollision(IReadOnlyList<IGameObject> objects, HashSet<IGameObject> removed)
+    {
+        var scene = CurrentScene;
         foreach (var other in objects)
         {
-            if (other == this || other is not (Ship or Planet or Pulse or Asteroid)
+            if (other == this || removed.Contains(other) || other is not (Ship or Planet or Pulse or Asteroid)
                 || !Intersects(Bounds, other.Bounds))
             {
                 continue;
             }
 
-            CurrentScene.Remove(this);
+            removed.Add(this);
+            if (other is Pulse or Asteroid) removed.Add(other);
+            scene.Remove(this);
             switch (other)
             {
                 case Planet planet:
@@ -61,21 +63,19 @@ public class Asteroid : GameObject
                     planet.OnHit(25);
                     break;
                 case Pulse pulse:
-                    CurrentScene.Remove(pulse);
+                    scene.Remove(pulse);
                     statisticsManager.RegisterScore(25);
                     break;
                 case Ship:
                     gameSceneManager.GameOver();
                     break;
                 case Asteroid asteroid:
-                    CurrentScene.Remove(asteroid);
+                    scene.Remove(asteroid);
                     break;
             }
             return;
         }
 
-        x += movement.SpeedX;
-        y += movement.SpeedY;
     }
 
     private static bool Intersects(RectF a, RectF b)
@@ -91,10 +91,8 @@ public class Asteroid : GameObject
         return dx * dx + dy * dy <= radius * radius;
     }
 
-    public override void Render(ICanvas canvas, RectF dimensions)
+    internal void Layout(RectF dimensions)
     {
-        base.Render(canvas, dimensions);
-
         var size = Math.Min(dimensions.Width, dimensions.Height) / 16;
 
         Bounds = new RectF(
@@ -102,7 +100,13 @@ public class Asteroid : GameObject
             (y * dimensions.Height) - size,
             size * 2,
             size * 2);
+    }
 
+    public override void Render(ICanvas canvas, RectF dimensions)
+    {
+        base.Render(canvas, dimensions);
+
+        Layout(dimensions);
         canvas.DrawImage(image, Bounds.X, Bounds.Y, Bounds.Width, Bounds.Height);
 
         if (settingsManager.ShowDebug)
