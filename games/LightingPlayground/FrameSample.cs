@@ -3,6 +3,8 @@ using Orbit.Engine;
 
 namespace LightingPlayground;
 
+internal enum RendererChoice { Maui, SkiaCpu, SkiaGpu }
+
 internal sealed class FrameSample(int capacity)
 {
     private readonly double[] times = new double[capacity];
@@ -22,14 +24,14 @@ internal sealed class FrameSample(int capacity)
         if (Count < times.Length) times[Count++] = duration.TotalMilliseconds;
     }
 
-    public string Describe(int renderer, long timestamp, RenderStatistics counters)
+    public string Describe(RendererChoice renderer, long timestamp, RenderStatistics counters)
     {
         var direct = counters.DirectFrames - baseline.DirectFrames;
         var copies = counters.ReadbackFrames - baseline.ReadbackFrames;
         var path = renderer switch
         {
-            0 => "MAUI",
-            1 => "Skia CPU",
+            RendererChoice.Maui => "MAUI",
+            RendererChoice.SkiaCpu => "Skia CPU",
             _ when direct == Count && Count > 0 => "GPU direct",
             _ when copies == Count && Count > 0 => "GPU readback",
             _ when direct + copies > 0 => $"GPU mixed ({direct} direct, {copies} readback, {Count-direct-copies} CPU)",

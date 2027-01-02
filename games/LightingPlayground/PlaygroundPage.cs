@@ -20,7 +20,14 @@ public sealed class PlaygroundPage : ContentPage
     private readonly PlaygroundScene scene;
     private readonly IDispatcherTimer timer;
     private const int Frames = 90;
-    private static readonly string[] Names = ["MAUI", "Skia CPU", "Skia GPU"];
+    private static readonly RendererChoice[] Choices = Enum.GetValues<RendererChoice>();
+    private static readonly string[] Names = Choices.Select(choice => choice switch
+    {
+        RendererChoice.Maui => "MAUI",
+        RendererChoice.SkiaCpu => "Skia CPU",
+        RendererChoice.SkiaGpu => "Skia GPU",
+        _ => throw new ArgumentOutOfRangeException(nameof(choice))
+    }).ToArray();
     private readonly Button compare = ActionButton("Compare renderers");
     private readonly FrameSample sample = new(512);
     private CancellationTokenSource comparison;
@@ -134,7 +141,7 @@ public sealed class PlaygroundPage : ContentPage
         renderer = index;
         ResetSample();
         status.Text = "Drawing…";
-        view.WorldRendererFactory = index == 0 ? null : SkiaBuilderExtensions.CreateSkiaRenderer(index == 2);
+        view.WorldRendererFactory = Choices[index] == RendererChoice.Maui ? null : SkiaBuilderExtensions.CreateSkiaRenderer(Choices[index] == RendererChoice.SkiaGpu);
         view.Invalidate();
     }
 
@@ -155,21 +162,21 @@ public sealed class PlaygroundPage : ContentPage
         if (result != null) return;
         sample.Add(duration);
         if (sample.Count == Frames)
-            result = sample.Describe(renderer, Stopwatch.GetTimestamp(), view.RenderStatistics);
+            result = sample.Describe(Choices[renderer], Stopwatch.GetTimestamp(), view.RenderStatistics);
     }
 
     private void Report()
     {
         if (comparison != null)
         {
-            status.Text = $"{renderer + 1}/3   {Names[renderer]}   ·   " +
+            status.Text = $"{renderer + 1}/{Choices.Length}   {Names[renderer]}   ·   " +
                 (warmup > 0 ? "Warming up…" : $"{sample.Count}/{Frames} frames");
             return;
         }
         if (view.LightingStatus == LightingStatus.Unavailable)
             status.Text = "Lighting unavailable on this surface";
         else if (sample.Count > 0)
-            status.Text = sample.Describe(renderer, Stopwatch.GetTimestamp(), view.RenderStatistics);
+            status.Text = sample.Describe(Choices[renderer], Stopwatch.GetTimestamp(), view.RenderStatistics);
         else if (playing)
             status.Text = $"{Names[renderer]} · 0 FPS";
         else
