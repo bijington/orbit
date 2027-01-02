@@ -11,12 +11,13 @@ namespace Orbit.Engine;
 internal sealed class PlatformLightingSurface : IDisposable
 {
     private readonly CanvasRenderTarget bitmap;
+    private readonly IWorldRenderer renderer;
     private readonly LightingPipeline compositor;
     private readonly byte[] pixels;
     private readonly IBuffer buffer;
 
     public PlatformLightingSurface(PlatformCanvas canvas, int width, int height,
-        Func<LightingSurfaceInfo, ILightingBackend> factory)
+        Func<LightingSurfaceInfo, ILightingBackend> factory, Func<LightingSurfaceInfo, IWorldRenderer> renderFactory)
     {
         Width = width;
         Height = height;
@@ -24,7 +25,9 @@ internal sealed class PlatformLightingSurface : IDisposable
         buffer = pixels.AsBuffer();
         bitmap = new CanvasRenderTarget(canvas.Session.Device, width, height, 96,
             DirectXPixelFormat.B8G8R8A8UIntNormalized, CanvasAlphaMode.Premultiplied);
-        compositor = new LightingPipeline(new(width, height, LightingPixelFormat.Bgra8888), factory);
+        var info = new LightingSurfaceInfo(width, height, LightingPixelFormat.Bgra8888);
+        renderer = renderFactory?.Invoke(info);
+        compositor = new LightingPipeline(info, factory);
     }
 
     public int Width { get; }
@@ -40,14 +43,21 @@ internal sealed class PlatformLightingSurface : IDisposable
     public void Draw(GameScene scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
     {
         var target = canvas.Session;
-        using (var session = bitmap.CreateDrawingSession())
+        if (renderer != null)
         {
-            session.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0));
-            using var world = new PlatformCanvas { Session = session, CanvasSize = bitmap.Size };
-            scene.Render(world, new RectF(0, 0, Width, Height));
+            renderer.Draw(scene, pixels);
         }
+        else
+        {
+            using (var session = bitmap.CreateDrawingSession())
+            {
+                session.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0));
+                using var world = new PlatformCanvas { Session = session, CanvasSize = bitmap.Size };
+                scene.Render(world, new RectF(0, 0, Width, Height));
+            }
 
-        bitmap.GetPixelBytes(buffer);
+            bitmap.GetPixelBytes(buffer);
+        }
         compositor.Apply(pixels, lighting);
         bitmap.SetPixelBytes(buffer);
         target.DrawImage(bitmap, new Rect(destination.X, destination.Y, destination.Width, destination.Height),
@@ -56,6 +66,7 @@ internal sealed class PlatformLightingSurface : IDisposable
 
     public void Dispose()
     {
+        renderer?.Dispose();
         compositor.Dispose();
         bitmap.Dispose();
     }

@@ -22,6 +22,9 @@ public partial class MainPage : ContentPage
         StatisticsManager statisticsManager)
     {
         InitializeComponent();
+#if ORBIT_SKIA
+        GameView.WorldRendererFactory = info => new SkiaWorldRenderer(info);
+#endif
 
         this.gameSceneManager = gameSceneManager;
         if (gameSceneManager is GameSceneManager engine)

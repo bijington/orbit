@@ -32,6 +32,22 @@ public class GameSceneView : GraphicsView
         }
     }
 
+    /// <summary>
+    /// Optional per-surface renderer for GameScene worlds.
+    /// Null selects the native MAUI Graphics canvas. Independent of the lighting pass.
+    /// </summary>
+    public Func<LightingSurfaceInfo, IWorldRenderer> WorldRendererFactory
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            UpdateDrawable();
+            Invalidate();
+        }
+    }
+
     private IGameScene scene;
     private SceneRenderer renderer;
 
@@ -64,7 +80,9 @@ public class GameSceneView : GraphicsView
     private void UpdateDrawable()
     {
         renderer?.Dispose();
-        renderer = scene is GameScene { Lighting: not null } ? new SceneRenderer(this, scene) : null;
+        renderer = scene is GameScene world && (world.Lighting != null || WorldRendererFactory != null)
+            ? new SceneRenderer(this, world)
+            : null;
         Drawable = renderer is null ? scene : renderer;
     }
 }

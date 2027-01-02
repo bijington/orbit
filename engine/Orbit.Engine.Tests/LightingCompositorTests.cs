@@ -112,6 +112,21 @@ public class LightingCompositorTests
     }
 
     [Test]
+    public void WorldRendererCanBeSelectedAndRemovedWithoutLighting()
+    {
+        var scene = new Probe();
+        var view = new GameSceneView { Scene = scene };
+        Assert.That(view.WorldRendererFactory, Is.Null);
+        view.WorldRendererFactory = _ => throw new System.Exception("No surface on this platform");
+        Assert.That(view.Drawable, Is.TypeOf<SceneRenderer>());
+        view.Drawable.Draw(null!, new RectF(0, 0, 40, 50));
+        Assert.That(scene.Calls, Is.EqualTo(1));
+        Assert.That(view.LightingStatus, Is.EqualTo(LightingStatus.Inactive));
+        view.WorldRendererFactory = null;
+        Assert.That(view.Drawable, Is.SameAs(scene));
+    }
+
+    [Test]
     public void OnlyOptedInScenesUseTheRenderer()
     {
         var scene = new Probe();

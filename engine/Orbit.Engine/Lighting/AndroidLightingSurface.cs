@@ -12,18 +12,21 @@ internal sealed class PlatformLightingSurface : IDisposable
     private readonly Canvas context;
     private readonly Android.Graphics.Paint paint = new() { FilterBitmap = false };
     private readonly Android.Graphics.RectF output = new();
+    private readonly IWorldRenderer renderer;
     private readonly LightingPipeline compositor;
     private readonly byte[] pixels;
 
     public PlatformLightingSurface(PlatformCanvas canvas, int width, int height,
-        Func<LightingSurfaceInfo, ILightingBackend> factory)
+        Func<LightingSurfaceInfo, ILightingBackend> factory, Func<LightingSurfaceInfo, IWorldRenderer> renderFactory)
     {
         Width = width;
         Height = height;
         pixels = new byte[width * height * 4];
         bitmap = Bitmap.CreateBitmap(width, height, Bitmap.Config.Argb8888);
         context = new Canvas(bitmap);
-        compositor = new LightingPipeline(new(width, height, LightingPixelFormat.Rgba8888), factory);
+        var info = new LightingSurfaceInfo(width, height, LightingPixelFormat.Rgba8888);
+        renderer = renderFactory?.Invoke(info);
+        compositor = new LightingPipeline(info, factory);
     }
 
     public int Width { get; }
@@ -39,16 +42,23 @@ internal sealed class PlatformLightingSurface : IDisposable
     public void Draw(GameScene scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
     {
         var target = canvas.Canvas;
-        bitmap.EraseColor(Android.Graphics.Color.Transparent);
-        int saved = context.Save();
-        try
+        if (renderer != null)
         {
-            using var world = new PlatformCanvas(Android.App.Application.Context) { Canvas = context };
-            scene.Render(world, new RectF(0, 0, Width, Height));
+            renderer.Draw(scene, pixels);
         }
-        finally
+        else
         {
-            context.RestoreToCount(saved);
+            bitmap.EraseColor(Android.Graphics.Color.Transparent);
+            int saved = context.Save();
+            try
+            {
+                using var world = new PlatformCanvas(Android.App.Application.Context) { Canvas = context };
+                scene.Render(world, new RectF(0, 0, Width, Height));
+            }
+            finally
+            {
+                context.RestoreToCount(saved);
+            }
         }
 
         // Android's native RGBA_8888 bytes are premultiplied. GetPixels would
@@ -58,11 +68,11 @@ internal sealed class PlatformLightingSurface : IDisposable
         {
             int stride = bitmap.RowBytes;
             int row = Width * 4;
-            if (stride == row)
+            if (renderer == null && stride == row)
             {
                 Marshal.Copy(data, pixels, 0, pixels.Length);
             }
-            else
+            else if (renderer == null)
             {
                 for (int y = 0; y < Height; y++)
                     Marshal.Copy(data + y * stride, pixels, y * row, row);
@@ -90,6 +100,7 @@ internal sealed class PlatformLightingSurface : IDisposable
 
     public void Dispose()
     {
+        renderer?.Dispose();
         compositor.Dispose();
         output.Dispose();
         paint.Dispose();
