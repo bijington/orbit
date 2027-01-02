@@ -62,7 +62,20 @@ jobs:
             }
             $rows = Get-Content $report -ErrorAction Stop
             $rows
-            if (($rows -match 'FPS').Count -ne 6) { throw "Incomplete comparison" }
+            $cases = @($rows | ConvertFrom-Csv -Delimiter "`t")
+            if ($cases.Count -ne 6) { throw "Incomplete comparison" }
+            foreach ($scene in 'Twin','Solar') {
+              foreach ($mode in 'Maui','SkiaCpu','SkiaGpu') {
+                $case = @($cases | Where-Object { $_.Scene -eq $scene -and $_.Requested -eq $mode })
+                if ($case.Count -ne 1 -or $case[0].Samples -ne '90') { throw "Invalid samples for $scene $mode" }
+                $actual = $case[0].Actual
+                if ($mode -eq 'SkiaGpu') {
+                  if ($actual -notin 'Direct','Readback','Mixed','CpuFallback') { throw "Unknown GPU result" }
+                  if ($actual -ne 'Direct') { Write-Warning "$scene GPU path was $actual" }
+                  if ($env:ORBIT_REQUIRE_DIRECT -eq '1' -and $actual -ne 'Direct') { throw "Direct GPU required" }
+                } elseif ($actual -ne $mode) { throw "Unexpected renderer for $scene $mode" }
+              }
+            }
             Copy-Item $report preview/
           } finally {
             if (!$process.HasExited) { $process.Kill() }

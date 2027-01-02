@@ -128,15 +128,14 @@ public sealed class PlaygroundPage : ContentPage
         {
             if (benchmarkStarted) return;
             benchmarkStarted = true;
-            var report = new List<string>();
+            var report = new List<string> { "Scene\tRequested\tActual\tSamples\tSummary" };
             foreach (var solar in new[] { false, true })
             {
                 SelectScene(solar);
                 await Task.Delay(1000);
                 var rows = await Compare(header, toolbar, renderers);
-                report.Add(solar ? "Solar eclipse" : "Twin lights");
                 report.AddRange(rows ?? ["Comparison cancelled"]);
-                if (rows?.Count != 3) break;
+                if (rows?.Count != Choices.Length) break;
             }
             var path = Path.Combine(FileSystem.AppDataDirectory, "orbit-benchmark.txt");
 #if WINDOWS
@@ -189,7 +188,16 @@ public sealed class PlaygroundPage : ContentPage
         if (result != null) return;
         sample.Add(duration);
         if (sample.Count == Frames)
-            result = sample.Describe(Choices[renderer], Stopwatch.GetTimestamp(), view.RenderStatistics);
+        {
+            var choice = Choices[renderer];
+            var counters = view.RenderStatistics;
+            result = sample.Describe(choice, Stopwatch.GetTimestamp(), counters);
+            if (benchmarkStarted)
+            {
+                var name = scene.Solar ? "Solar" : "Twin";
+                result = $"{name}\t{choice}\t{sample.ActualPath(choice, counters)}\t{sample.Count}\t{result}";
+            }
+        }
     }
 
     private void Report()

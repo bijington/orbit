@@ -58,3 +58,5 @@ xcrun simctl launch booted com.tinysoft.orbit.playground
 ```
 
 Without `OrbitPreviewVersion` the playground uses the local project reference. The manual [Windows preview workflow](../../.github/workflows/engine-preview.yml) builds packages and symbols for all five frameworks, checks the archives and runs an unpackaged Windows consumer. It only uploads artifacts to the workflow run. A hosted runner can exercise CPU fallback. Record the actual path on physical devices before drawing conclusions about GPU performance.
+
+The automated report is tab-separated with scene, requested renderer, actual path, sample count and summary. Hosted validation allows explicit CPU fallback. Set ORBIT_REQUIRE_DIRECT=1 on a direct-capable runner to require direct GPU presentation.

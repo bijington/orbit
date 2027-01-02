@@ -24,17 +24,27 @@ internal sealed class FrameSample(int capacity)
         if (Count < times.Length) times[Count++] = duration.TotalMilliseconds;
     }
 
+    public string ActualPath(RendererChoice renderer, RenderStatistics counters)
+    {
+        long direct = counters.DirectFrames - baseline.DirectFrames;
+        long copies = counters.ReadbackFrames - baseline.ReadbackFrames;
+        if (renderer != RendererChoice.SkiaGpu) return renderer.ToString();
+        if (direct == Count && Count > 0) return "Direct";
+        if (copies == Count && Count > 0) return "Readback";
+        return direct + copies > 0 ? "Mixed" : "CpuFallback";
+    }
+
     public string Describe(RendererChoice renderer, long timestamp, RenderStatistics counters)
     {
         var direct = counters.DirectFrames - baseline.DirectFrames;
         var copies = counters.ReadbackFrames - baseline.ReadbackFrames;
-        var path = renderer switch
+        var path = ActualPath(renderer, counters) switch
         {
-            RendererChoice.Maui => "MAUI",
-            RendererChoice.SkiaCpu => "Skia CPU",
-            _ when direct == Count && Count > 0 => "GPU direct",
-            _ when copies == Count && Count > 0 => "GPU readback",
-            _ when direct + copies > 0 => $"GPU mixed ({direct} direct, {copies} readback, {Count-direct-copies} CPU)",
+            "Maui" => "MAUI",
+            "SkiaCpu" => "Skia CPU",
+            "Direct" => "GPU direct",
+            "Readback" => "GPU readback",
+            "Mixed" => $"GPU mixed ({direct} direct, {copies} readback, {Count-direct-copies} CPU)",
             _ => "GPU request → CPU"
         };
         if (Count == 0 || timestamp <= start) return "Idle";
