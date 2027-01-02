@@ -8,6 +8,12 @@ using Rect = Windows.Foundation.Rect;
 
 namespace Orbit.Engine;
 
+// The surface owns the bitmap. A renderer may bind its texture until disposal.
+internal interface IWindowsTextureRenderer
+{
+    void Bind(CanvasRenderTarget target);
+}
+
 internal sealed class PlatformLightingSurface : IDisposable
 {
     private readonly CanvasRenderTarget bitmap;
@@ -27,6 +33,7 @@ internal sealed class PlatformLightingSurface : IDisposable
             DirectXPixelFormat.B8G8R8A8UIntNormalized, CanvasAlphaMode.Premultiplied);
         var info = new LightingSurfaceInfo(width, height, LightingPixelFormat.Bgra8888);
         renderer = renderFactory?.Invoke(info);
+        if (renderer is IWindowsTextureRenderer direct) direct.Bind(bitmap);
         compositor = new LightingPipeline(info, factory);
     }
 
@@ -40,16 +47,19 @@ internal sealed class PlatformLightingSurface : IDisposable
     public bool Matches(PlatformCanvas canvas, LightingViewport size) =>
         Width == size.Width && Height == size.Height && bitmap.Device == canvas.Session.Device;
 
-    public void Draw(GameSceneView view, GameScene scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
+    public FrameResult Draw(GameSceneView view, GameScene scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
     {
-        var target = canvas.Session;
         var frame = renderer is IFrameRenderer gpu
             ? gpu.Render(view, scene, lighting, destination, pixels)
-            : FrameResult.Fallback;
-        if (frame == FrameResult.Presented) return;
+            : FrameResult.Raster;
+        if (frame == FrameResult.Presented)
+        {
+            Present(canvas, destination);
+            return frame;
+        }
         if (renderer != null)
         {
-            if (frame == FrameResult.Fallback) renderer.Draw(scene, pixels);
+            if (frame != FrameResult.Composited) renderer.Draw(scene, pixels);
         }
         else
         {
@@ -64,9 +74,13 @@ internal sealed class PlatformLightingSurface : IDisposable
         }
         if (frame != FrameResult.Composited) compositor.Apply(pixels, lighting);
         bitmap.SetPixelBytes(buffer);
-        target.DrawImage(bitmap, new Rect(destination.X, destination.Y, destination.Width, destination.Height),
-            new Rect(0, 0, Width, Height), 1, CanvasImageInterpolation.NearestNeighbor);
+        Present(canvas, destination);
+        return frame;
     }
+
+    private void Present(PlatformCanvas canvas, RectF destination) =>
+        canvas.Session.DrawImage(bitmap, new Rect(destination.X, destination.Y, destination.Width, destination.Height),
+            new Rect(0, 0, Width, Height), 1, CanvasImageInterpolation.NearestNeighbor);
 
     public void Dispose()
     {

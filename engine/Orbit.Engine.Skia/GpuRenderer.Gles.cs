@@ -14,9 +14,23 @@ internal sealed partial class GpuRenderer
     private unsafe FrameResult RenderFrame(GameSceneView view, IDrawable scene, SceneLighting lighting,
         RectF destination, Span<byte> pixels)
     {
-        // Skia owns the textures. Only a tiny pbuffer is needed to bind the context.
+        // Keep a tiny pbuffer for headless rendering and cleanup between windows.
+#if ANDROID
+        if (egl == null)
+        {
+            try { egl = new EglContext(1, 1, window: true); }
+            catch (InvalidOperationException)
+            {
+                readbackOnly = true;
+                egl = new EglContext(1, 1);
+            }
+        }
+        var target = PrepareWindow(view, destination);
+        using var previous = egl.Enter(target);
+#else
         egl ??= new EglContext(1, 1);
         using var previous = egl.Enter();
+#endif
         if (context == null)
         {
 #if ANDROID
@@ -27,11 +41,46 @@ internal sealed partial class GpuRenderer
             context = GRContext.CreateGl(gl);
 #endif
             Initialize();
-            output = SKSurface.Create(context, false, format)
-                ?? throw new InvalidOperationException("No GLES output texture");
         }
 
-        if (lighting.Enabled && !shader.Pack(lighting)) return FrameResult.Fallback;
+        if (lighting.Enabled && !shader.Pack(lighting))
+        {
+#if ANDROID
+            if (preview != null) preview.Alpha = 0;
+#endif
+            return FrameResult.Fallback;
+        }
+#if ANDROID
+        if (target != 0)
+        {
+            // EGL's default framebuffer is bottom-left oriented RGBA8.
+            using var buffer = new GRBackendRenderTarget(format.Width, format.Height,
+                0, 8, new GRGlFramebufferInfo(0, 0x8058));
+            using var screen = SKSurface.Create(context, buffer, GRSurfaceOrigin.BottomLeft, SKColorType.Rgba8888)
+                ?? throw new InvalidOperationException("Cannot wrap EGL window");
+            DrawFrame(scene, lighting.Enabled, screen.Canvas);
+            screen.Flush();
+            context.Submit(false);
+            egl.Present(target);
+            preview.Alpha = 1;
+            return FrameResult.Presented;
+        }
+#endif
+#if WINDOWS
+        if (deviceDisplay != 0)
+        {
+            using var buffer = new GRBackendRenderTarget(format.Width, format.Height,
+                0, 8, new GRGlFramebufferInfo(0, 0x93A1)); // GL_BGRA8_EXT
+            using var screen = SKSurface.Create(context, buffer, GRSurfaceOrigin.BottomLeft, SKColorType.Bgra8888)
+                ?? throw new InvalidOperationException("Cannot wrap Win2D target");
+            DrawFrame(scene, lighting.Enabled, screen.Canvas);
+            screen.Flush();
+            context.Submit(false);
+            return FrameResult.Presented;
+        }
+#endif
+        output ??= SKSurface.Create(context, false, format)
+            ?? throw new InvalidOperationException("No GLES output texture");
         ArgumentOutOfRangeException.ThrowIfLessThan(pixels.Length, format.BytesSize);
         DrawFrame(scene, lighting.Enabled, output.Canvas);
         fixed (byte* address = pixels)
@@ -62,7 +111,13 @@ internal sealed partial class GpuRenderer
         }
         finally
         {
+#if ANDROID
+            ReleaseWindow();
+#endif
             egl.Dispose();
+#if WINDOWS
+            ReleaseDevice();
+#endif
         }
     }
 }

@@ -14,19 +14,20 @@ internal sealed partial class GpuRenderer(LightingSurfaceInfo info) : IFrameRend
     private SkiaLightingBackend shader;
     private bool disabled;
     private bool drawingScene;
-    private bool reported;
+    private FrameResult? lastGpuPath;
 
     public FrameResult Render(GameSceneView view, IDrawable scene, SceneLighting lighting,
         RectF destination, Span<byte> pixels)
     {
         if (disabled || view.LightingBackendFactory != null) return FrameResult.Fallback;
+        drawingScene = false;
         try
         {
             var result = RenderFrame(view, scene, lighting, destination, pixels);
-            if (result != FrameResult.Fallback && !reported)
+            if (result != FrameResult.Fallback && result != lastGpuPath)
             {
                 Console.WriteLine($"Orbit Skia GPU {context.Backend} {format.Width}x{format.Height} {result}");
-                reported = true;
+                lastGpuPath = result;
             }
             return result;
         }
@@ -35,7 +36,7 @@ internal sealed partial class GpuRenderer(LightingSurfaceInfo info) : IFrameRend
             disabled = true;
             Console.WriteLine($"Orbit Skia GPU unavailable, using CPU: {error.Message}");
             Release();
-            return FrameResult.Fallback;
+            return lastGpuPath.HasValue ? FrameResult.DeviceLost : FrameResult.Fallback;
         }
     }
 

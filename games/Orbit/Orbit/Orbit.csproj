@@ -66,7 +66,9 @@
 	  <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
 	</ItemGroup>
     <PropertyGroup Condition="'$(OrbitRenderer)' == 'Skia'">
+        <DefineConstants Condition="'$(OrbitValidation)' == 'true'">$(DefineConstants);ORBIT_VALIDATION</DefineConstants>
         <OutputPath>bin/$(Configuration)/Skia/</OutputPath>
+        <OutputPath Condition="'$(OrbitValidation)' == 'true'">bin/$(Configuration)/Validation/</OutputPath>
         <DefineConstants>$(DefineConstants);ORBIT_SKIA</DefineConstants>
     </PropertyGroup>
     <ItemGroup Condition="'$(OrbitRenderer)' == 'Skia'">

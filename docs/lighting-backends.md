@@ -38,7 +38,7 @@ Run `dotnet test engine/Orbit.Engine.Tests -c Release` to exercise backend lifet
 
 The macOS ARM64 test run used local ANGLE libraries. Both RGBA and BGRA tests compared a 97 × 67 alpha ramp against CPU lighting with overlapping disks, directional and point lights, emissive rectangles, and a second frame with moved and disabled sources. The tests require exact alpha and at most one level of RGB deviation per channel.
 
-The Android app and iOS simulator builds check compilation. The Windows engine cross-build skips PRI generation. Android device rendering, packaged Windows ANGLE loading, Windows presentation and physical iOS playback still need native checks. On each host, try the two Platformer lamps, move one, toggle lighting, resize or rotate, and check for fallback logs and color or orientation differences.
+The Android app and iOS simulator builds check compilation. The Windows engine cross-build skips PRI generation. See the O16 validation results below for the emulator and simulator checks. On each host, try the two Platformer lamps, move one, toggle lighting, resize or rotate, and check for fallback logs and color or orientation differences.
 
 ## World renderer selection
 
@@ -82,7 +82,7 @@ for prerequisites and fallback. Orbit's sample build with `-p:OrbitRenderer=Skia
 
 The Apple renderer draws into a texture and runs the shared SkSL shader directly
 on a Metal drawable. Unlit frames draw straight to the drawable. No CPU bitmap is
-allocated until fallback. Android and Windows use a private GLES context and
+allocated until fallback. In O15 Android and Windows used a private GLES context to
 copy the completed frame back to the MAUI surface. The GPU path supersedes the
 environment lighting selection while active. A view-specific lighting factory
 takes precedence. Keep scene drawing free of gameplay updates because a failed
@@ -104,3 +104,55 @@ At high detail the mean interval decreased by about 23%. Normal detail ran near
 75 draws per second on both paths. These results are specific to this Mac.
 The desktop macOS .NET test host exercised fallback when Skia could not create
 a GLES interface. Android, Windows and iOS still need on-device measurements.
+
+## O16 GPU validation
+
+Build the Orbit sample with both flags. For example, from the repository root run
+
+```sh
+dotnet build games/Orbit/Orbit/Orbit.csproj -c Release -f net11.0-android -r android-arm64 -p:OrbitRenderer=Skia -p:OrbitValidation=true
+```
+
+For iOS use `-f net11.0-ios -r iossimulator-arm64`. The separate `Validation`
+output activates GPU mode and runs the home scene through six phases without
+starting a scored game. Leave the app in the foreground until the restore line.
+Background it for several seconds, then resume. Look for `Orbit validation` in
+the application log. The harness requests 90 redraws per phase. The OS may
+coalesce them. Counts measure completed surface draws. The 16 ms delay and
+the Android texture sampling make this unsuitable for FPS comparisons.
+
+| Test host | Direct frames in five supported phases | GPU readbacks | CPU frames in overflow phase |
+| --- | ---: | ---: | ---: |
+| iPhone 18 Pro simulator, iOS 27.2, Metal | 450 | 0 | 90 |
+| Android 35 ARM64 emulator, software GLES, two runs | 446–448 | 2–4 | 90 |
+
+On Android one or two frames used readback at each size change while the TextureView
+was attaching. The validation-only sample of the final texture contained 270
+distinct colors at 32 × 16. After backgrounding, a fourth surface was created
+and 44 of 45 draws went directly to the texture. This verifies the GLES path
+on an emulator. Physical GPU speed and power use remain unmeasured.
+
+The managed heap estimates at the end of normal and restore phases were about
+70.3 and 69.7 MB on iOS, and 30.3 and 46.7 MB on Android. These samples include
+garbage awaiting collection and exclude GPU allocations. They cannot establish
+a leak or compare platform memory efficiency.
+
+`GameSceneView.RenderStatistics` records backed world frames only. Plain CPU
+frames count toward Frames. DirectFrames skip GPU readback. ReadbackBytes
+counts four bytes per logical pixel for each full-frame GPU copy. FallbackFrames
+includes shader overflow, explicit lighting backend overrides and GPU failures.
+The view releases its surface on stop or unload and invalidates on resume.
+A graphics failure after successful GPU draws retires the failed surface after
+CPU fallback. If the replacement fails to initialise, it stays on CPU until a
+new surface is needed.
+
+### Windows validation still required
+
+Use matching ANGLE libraries and run once with the default buffer path. Then
+set `ORBIT_WINDOWS_TEXTURE=1` before launching the validation build. The
+[ANGLE device API](https://chromium.googlesource.com/angle/angle/+/main/extensions/EGL_ANGLE_device_creation.txt)
+creates a display on the Win2D device. The [D3D texture extension](https://chromium.googlesource.com/angle/angle/+/main/extensions/EGL_ANGLE_d3d_texture_client_buffer.txt)
+lets the renderer bind the Win2D target as the EGL surface. Unsupported
+bindings fall back to the buffer path. This path was cross-compiled only.
+Before enabling it by default, verify orientation, channel order, UI overlays,
+resize and suspend recovery, and compare direct counts with the buffer run.
