@@ -48,7 +48,7 @@ internal sealed class SceneRenderer(GameSceneView view, GameScene world) : IDraw
                 surface = new PlatformLightingSurface(target, viewport.Width, viewport.Height, view.LightingBackendFactory, view.WorldRendererFactory);
             }
 
-            surface.Draw(world, lighting, target, destination);
+            surface.Draw(view, world, lighting, target, destination);
             Status = lighting.Enabled ? LightingStatus.Active : LightingStatus.Inactive;
             return;
         }

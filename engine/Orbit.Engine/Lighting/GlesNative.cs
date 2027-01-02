@@ -18,6 +18,7 @@ internal static unsafe class GlesNative
     private const string Gl = "libGLESv2";
 #endif
 
+    [DllImport(Egl)] internal static extern nint eglGetProcAddress(string name);
     [DllImport(Egl)] internal static extern nint eglGetDisplay(nint nativeDisplay);
     [DllImport(Egl)] internal static extern int eglInitialize(nint display, nint major, nint minor);
     [DllImport(Egl)] internal static extern int eglChooseConfig(nint display, int* attributes, out nint config, int size, out int count);

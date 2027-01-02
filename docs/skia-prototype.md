@@ -1,6 +1,6 @@
 # O12 SkiaSharp lighting experiment
 
-The [adapter](../experiments/Orbit.Skia/SkiaLightingBackend.cs) and [benchmark](../experiments/Orbit.Skia.Benchmarks/Program.cs) are isolated from the default game builds. The engine grants the benchmark assembly access to its internal reference compositors. The adapter uses the public lighting API. Only the experimental projects depend on SkiaSharp 4.159.0.
+The [adapter](../engine/Orbit.Engine.Skia/SkiaLightingBackend.cs) and [benchmark](../experiments/Orbit.Skia.Benchmarks/Program.cs) are isolated from the default game builds. The engine grants the benchmark assembly access to its internal reference compositors. The adapter uses the public lighting API. Only the experimental projects depend on SkiaSharp 4.159.0.
 
 ## Two ways to use the adapter
 
@@ -45,6 +45,8 @@ Mac Catalyst ARM64, .NET 11 Release, SkiaSharp 4.159.0 on Metal. Each entry give
 All three launches passed the byte checks, including the mixed BGRA fixture, overflow fallback and recovery. The CPU uses the optimized solar path where eligible. The buffer measurements call each backend directly and exclude the common pipeline's final staging copy.
 
 For the larger solar frame, reading back as part of a draw added approximately 0.343 ms to the median. Reading an already completed surface as a separate operation cost 0.625 ms. Those timings include different synchronization costs and should not be added together. The GPU-only draw includes a synchronous flush. Validation reads the result back once outside that timing window.
+
+See [O15 in-game timings](lighting-backends.md#o15-gpu-rendering) for the direct Metal implementation.
 
 ## Recommendation
 

@@ -18,10 +18,23 @@ internal sealed class SkiaWorldRenderer(LightingSurfaceInfo info) : IWorldRender
         fixed (byte* address = pixels)
         {
             using var surface = SKSurface.Create(format, (IntPtr)address, format.RowBytes);
-            surface.Canvas.Clear(SKColors.Transparent);
-            using var canvas = new WorldCanvas(this) { Canvas = surface.Canvas };
-            scene.Draw(canvas, new RectF(0, 0, format.Width, format.Height));
+            Draw(scene, surface.Canvas);
             surface.Canvas.Flush();
+        }
+    }
+
+    internal void Draw(IDrawable scene, SKCanvas target)
+    {
+        int save = target.Save();
+        try
+        {
+            target.Clear(SKColors.Transparent);
+            using var canvas = new WorldCanvas(this) { Canvas = target };
+            scene.Draw(canvas, new RectF(0, 0, format.Width, format.Height));
+        }
+        finally
+        {
+            target.RestoreToCount(save);
         }
     }
 

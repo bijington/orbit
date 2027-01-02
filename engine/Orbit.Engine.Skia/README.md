@@ -13,8 +13,28 @@ builder.UseMauiApp<App>()
 
 Scenes continue to draw with MAUI Graphics `ICanvas`. The scene manager uses SkiaSharp
 for the world unless a view already supplies a custom renderer. This works for
-XAML views too. Lighting, input and the HUD are independent. The renderer draws
+XAML views too. Lighting, input and the HUD are independent. The default Skia renderer draws
 into CPU memory and caches immutable sprites for the lifetime of the surface.
 
 Omit `UseOrbitSkia()` to keep the native MAUI canvas. Remove the optional package
 and clean the build output to exclude SkiaSharp from the app bundle.
+
+## Optional GPU rendering
+
+Replace the final call with `.UseOrbitSkia(useGpu: true)`. Call it once during
+startup. The first registered world factory wins.
+
+- iOS and Mac Catalyst use Metal to present the lit world directly.
+- Android uses OpenGL ES 3. Windows needs compatible EGL and GLES libraries
+  from ANGLE. These paths read the completed frame back for MAUI presentation.
+- An unavailable context falls back to CPU Skia. An explicit lighting factory
+  keeps the existing lighting pipeline. More than four enabled sources in
+  any one category (point lights, directional lights, occluders or emissive
+  regions) also uses that pipeline for the frame.
+
+Check the application log for `Orbit Skia GPU` and the selected backend or
+fallback reason. Measure on the target device before enabling GPU by default.
+
+### Renderer precedence
+
+A custom view lighting factory needs CPU-accessible pixels. It bypasses GPU world rendering even when GPU acceleration is requested. Clear the factory to allow GPU presentation again. The ORBIT_LIGHTING environment variable selects a diagnostic lighting backend only on the bitmap path when no custom factory is set.

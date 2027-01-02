@@ -15,7 +15,7 @@ public static class MauiProgram
             .UseMauiApp<App>()
             .UseOrbitEngine()
 #if ORBIT_SKIA
-            .UseOrbitSkia()
+            .UseOrbitSkia(useGpu: Environment.GetEnvironmentVariable("ORBIT_SKIA_GPU") == "1")
 #endif
             .ConfigureFonts(fonts =>
             {

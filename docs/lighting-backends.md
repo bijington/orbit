@@ -58,7 +58,7 @@ dotnet build games/Orbit/Orbit/Orbit.csproj -f net11.0-maccatalyst -p:OrbitRende
 Omit the property to use the default. Skia builds write to a separate `Skia` directory under the build configuration so native libraries cannot carry over to a default app bundle. The same option applies to the Android, iOS and Windows targets.
 The Orbit sample keeps input, menus and HUD on MAUI. Its scenes still call the same
 `ICanvas` methods. The [Skia renderer](../engine/Orbit.Engine.Skia/SkiaWorldRenderer.cs)
-caches decoded copies of immutable sprites and draws directly into the platform
+in CPU mode caches decoded copies of immutable sprites and draws directly into the platform
 surface's CPU buffer. The lighting switch controls the subsequent pass independently.
 The GPU timings in the [O12 experiment](skia-prototype.md) do not describe this path.
 
@@ -68,3 +68,39 @@ Setting the factory to null restores native drawing until the scene manager next
 the renderer when the surface changes, the scene changes or the view unloads.
 This applies to GameScene subclasses with or without lighting. Unsupported canvases
 and dimensions outside the surface limits use the existing MAUI fallback.
+
+## O15 GPU rendering
+
+```csharp
+builder.UseOrbitEngine().UseOrbitSkia(useGpu: true);
+```
+
+The parameterless overload still uses CPU Skia. See the [package guide](../engine/Orbit.Engine.Skia/README.md)
+for prerequisites and fallback. Orbit's sample build with `-p:OrbitRenderer=Skia` reads
+`ORBIT_SKIA_GPU=1` at startup. Set `ORBIT_FRAME_TIMING=1` to log draw intervals and
+`ORBIT_HIGH_DETAIL=1` for the larger world. Leave `ORBIT_LIGHTING` unset for this comparison.
+
+The Apple renderer draws into a texture and runs the shared SkSL shader directly
+on a Metal drawable. Unlit frames draw straight to the drawable. No CPU bitmap is
+allocated until fallback. Android and Windows use a private GLES context and
+copy the completed frame back to the MAUI surface. The GPU path supersedes the
+environment lighting selection while active. A view-specific lighting factory
+takes precedence. Keep scene drawing free of gameplay updates because a failed
+GPU submission can require a CPU redraw.
+
+### Orbit on Mac Catalyst
+
+Release ARM64, lighting enabled, one gameplay launch per setting. Each row uses
+four consecutive 120-interval batches after discarding the first batch. The
+p95 columns average the four batch p95 values. These are intervals between scene
+draws, including pacing and game work. They do not measure GPU time or display latency.
+
+| World | CPU mean | Metal mean | CPU p95 | Metal p95 |
+| --- | ---: | ---: | ---: | ---: |
+| 654 × 471 | 13.48 ms | 13.40 ms | 17.05 ms | 15.46 ms |
+| 1046 × 753 | 17.35 ms | 13.37 ms | 26.16 ms | 15.64 ms |
+
+At high detail the mean interval decreased by about 23%. Normal detail ran near
+75 draws per second on both paths. These results are specific to this Mac.
+The desktop macOS .NET test host exercised fallback when Skia could not create
+a GLES interface. Android, Windows and iOS still need on-device measurements.

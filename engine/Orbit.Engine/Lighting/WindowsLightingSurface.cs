@@ -40,12 +40,16 @@ internal sealed class PlatformLightingSurface : IDisposable
     public bool Matches(PlatformCanvas canvas, LightingViewport size) =>
         Width == size.Width && Height == size.Height && bitmap.Device == canvas.Session.Device;
 
-    public void Draw(GameScene scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
+    public void Draw(GameSceneView view, GameScene scene, SceneLighting lighting, PlatformCanvas canvas, RectF destination)
     {
         var target = canvas.Session;
+        var frame = renderer is IFrameRenderer gpu
+            ? gpu.Render(view, scene, lighting, destination, pixels)
+            : FrameResult.Fallback;
+        if (frame == FrameResult.Presented) return;
         if (renderer != null)
         {
-            renderer.Draw(scene, pixels);
+            if (frame == FrameResult.Fallback) renderer.Draw(scene, pixels);
         }
         else
         {
@@ -58,7 +62,7 @@ internal sealed class PlatformLightingSurface : IDisposable
 
             bitmap.GetPixelBytes(buffer);
         }
-        compositor.Apply(pixels, lighting);
+        if (frame != FrameResult.Composited) compositor.Apply(pixels, lighting);
         bitmap.SetPixelBytes(buffer);
         target.DrawImage(bitmap, new Rect(destination.X, destination.Y, destination.Width, destination.Height),
             new Rect(0, 0, Width, Height), 1, CanvasImageInterpolation.NearestNeighbor);

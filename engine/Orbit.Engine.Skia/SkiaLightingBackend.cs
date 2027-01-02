@@ -4,7 +4,12 @@ using SkiaSharp;
 namespace Orbit.Skia;
 
 /// <summary>Experimental SkSL compositor. The caller owns the GPU context and its thread.</summary>
-public sealed class SkiaLightingBackend : ILightingBackend
+#if ORBIT_SKIA_PACKAGE
+internal
+#else
+public
+#endif
+sealed class SkiaLightingBackend : ILightingBackend
 {
     private readonly SKImageInfo info;
     private readonly GRContext context;
@@ -51,7 +56,7 @@ public sealed class SkiaLightingBackend : ILightingBackend
         return Draw(image, target);
     }
 
-    private bool Draw(SKImage image, SKCanvas target)
+    internal bool Draw(SKImage image, SKCanvas target)
     {
         using var world = image.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, SKSamplingOptions.Default);
         using var uniforms = new SKRuntimeEffectUniforms(effect) { ["slots"] = slots };
@@ -79,7 +84,7 @@ public sealed class SkiaLightingBackend : ILightingBackend
     // Constant loop bounds keep the runtime effect portable across SkSL targets.
     // One float4 for ambient, one for counts, four disks and three groups of four
     // sources with two float4 records each (geometry, then color and shadow flag).
-    private bool Pack(SceneLighting scene)
+    internal bool Pack(SceneLighting scene)
     {
         if (!scene.Enabled) return false;
         Array.Clear(slots);
